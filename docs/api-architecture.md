@@ -70,16 +70,16 @@ for separate real-storage construction and caller-owned shutdown.
 
 Callers use these interfaces:
 
-| Capability      | Interfaces                                                                                |
-| --------------- | ----------------------------------------------------------------------------------------- |
-| Identity        | `users`, `roles`, `authorization`                                                         |
-| Authentication  | Credential and session operations                                                         |
-| Assets          | `inventory`, `customFields`                                                               |
-| Findings        | Finding, observation, and catalog-link operations                                         |
-| Vulnerabilities | Vulnerability catalog operations                                                          |
-| Statistics      | Finding statistics                                                                        |
-| Import Sources  | Metadata registration, one-shot upload, streamed creation/read, lookup, and byte deletion |
-| Ingestions      | Upload, durable ingestion/outbox submission, processing input, and recording plans        |
+| Capability      | Interfaces                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------- |
+| Identity        | `users`, `roles`, `authorization`                                                                             |
+| Authentication  | Credential and session operations                                                                             |
+| Assets          | `inventory`, `customFields`                                                                                   |
+| Findings        | Finding, observation, and catalog-link operations                                                             |
+| Vulnerabilities | Vulnerability catalog operations                                                                              |
+| Statistics      | Finding statistics                                                                                            |
+| Import Sources  | Metadata registration, one-shot upload, streamed creation/read, lookup, and byte deletion                     |
+| Ingestions      | Upload, durable ingestion/outbox submission, processing input, recording plans, and reading ingestion history |
 
 Shared infrastructure uses the strict `@exposurenexus/backend/database` and
 `@exposurenexus/backend/object-storage` subpaths. `createObjectStorage(config)`
@@ -210,6 +210,17 @@ No metadata override, multipart parsing, scanner translation, or imported
 observations are involved. Only durable source availability and successful
 submission return `202` with `{ importSourceId, ingestionId, jobId }` in `data`;
 this does not promise publication or execution. See [upload and submission](import-sources.md#upload-and-submit).
+
+`GET /api/ingestions` and `GET /api/ingestions/:ingestionId` require authentication and
+`import:read`, which a migration grants to the built-in viewer, editor and admin roles;
+custom roles need it granted by hand. They call `Ingestions.list` and `Ingestions.get`.
+The list returns every ingestion in the standard array envelope, newest `createdAt` first
+with `id` as tiebreaker, without pagination or server-side filters. Both reply with the
+`ingestionSchema` from `@exposurenexus/contracts/model/ingestion`: `status`,
+`failureCode`, `processedAt`, `source`, `createdAt`, `createdBy` (a user profile id) and
+`importSource`, a `{ id, originalFilename, sizeBytes, mimeType }` summary that is `null`
+for historical ingestions without a linked source. Storage location and retention stay
+private. An unknown id returns 404 (`ingestion.not_found`) and a malformed id returns 400.
 
 Upload middleware uses `IMPORT_SOURCE_UPLOAD_TIMEOUT_MS` (default `300000`) instead
 of ordinary `API_TIMEOUT_MS` (default `5000`, including registration). It aborts the

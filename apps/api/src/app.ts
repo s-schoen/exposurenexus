@@ -33,6 +33,7 @@ export interface CreateAppOptions {
   findingStatsRoute: Hono<{ Variables: ContextVariables }>;
   findingRoute: Hono<{ Variables: ContextVariables }>;
   importerRoute: Hono<{ Variables: ContextVariables }>;
+  ingestionRoute: Hono<{ Variables: ContextVariables }>;
 }
 
 function registerStaticRoutes(app: Hono<{ Variables: ContextVariables }>, staticDir?: string) {
@@ -95,6 +96,7 @@ function createApiApp(
   api.route("/findings", options.findingStatsRoute);
   api.route("/findings", options.findingRoute);
   api.route("/findings", options.importerRoute);
+  api.route("/ingestions", options.ingestionRoute);
 
   api.all("*", apiNotFound);
   api.notFound(apiNotFound);
