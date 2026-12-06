@@ -49,13 +49,10 @@ describe("list routes", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it.each([
-    ["/", "Dashboard"],
-    ["/findings/import", "Import findings"],
-  ])("%s renders its page", async (path, title) => {
-    renderApp({ path });
+  it("renders the dashboard at /", async () => {
+    renderApp({ path: "/" });
 
-    expect(await screen.findByRole("heading", { level: 1, name: title })).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   });
 });
 
@@ -75,7 +72,8 @@ describe("authenticated shell", () => {
       "/settings/users",
     );
     expect(screen.getByRole("button", { name: "New finding" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: /Import findings/ })).not.toBeInTheDocument();
+    // The sidebar only creates findings; scans are imported from Imports and Findings.
+    expect(screen.queryByRole("button", { name: "Import scan" })).not.toBeInTheDocument();
   });
 
   it("hides zero counts", async () => {
@@ -92,7 +90,6 @@ describe("authenticated shell", () => {
     ["/findings/triage", "Triage"],
     ["/findings", "Findings"],
     [`/findings/${SEED_FINDINGS[0].id}`, "Findings"],
-    ["/findings/import", "Findings"],
     [`/vulnerabilities/${SEED_VULNERABILITIES[0].id}`, "Vulnerabilities"],
     ["/imports", "Imports"],
     [`/imports/${SEED_INGESTIONS[0].id}`, "Imports"],

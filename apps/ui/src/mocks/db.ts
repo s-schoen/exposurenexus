@@ -27,7 +27,7 @@ import type {
 } from "@exposurenexus/contracts/model/asset-custom-field";
 import type { Finding, FindingStatistics } from "@exposurenexus/contracts/model/finding";
 import type { Ingestion } from "@exposurenexus/contracts/model/ingestion";
-import type { Observation } from "@exposurenexus/contracts/model/observation";
+import type { Observation, ScannerSource } from "@exposurenexus/contracts/model/observation";
 import type { Role } from "@exposurenexus/contracts/model/rbac";
 import type { UserProfile } from "@exposurenexus/contracts/model/user";
 import type { VulnerabilityCatalog } from "@exposurenexus/contracts/model/vulnerability";
@@ -50,6 +50,23 @@ export type FindingRecord = Omit<
   Finding,
   "vulnerabilities" | "observationCount" | "firstSeen" | "lastSeen"
 > & { vulnerabilityIds: Array<string> };
+
+/** An import source registration, as the API stores it. */
+export interface MockImportSource {
+  id: string;
+  source: ScannerSource;
+  originalFilename: string;
+  sizeBytes: number;
+  mimeType: string | null;
+  createdBy: string;
+  /** Set by the first upload attempt, which consumes the registration. */
+  uploadAttempted: boolean;
+}
+
+export interface ScheduledIngestion {
+  settlesAt: number;
+  outcome: "completed" | "failed";
+}
 
 export class Collection<T extends { id: string }> {
   readonly #items = new Map<string, T>();
@@ -103,6 +120,13 @@ export interface MockDb {
   findings: Collection<FindingRecord>;
   observations: Collection<Observation>;
   ingestions: Collection<Ingestion>;
+  /** Registered scan files, until and after their one upload attempt. */
+  importSources: Collection<MockImportSource>;
+  /**
+   * ingestion id → when the mock worker finishes it and how. Handlers settle due ingestions on
+   * read, so no timer outlives a test.
+   */
+  scheduledIngestions: Map<string, ScheduledIngestion>;
   session: AuthSessionDataReply | null;
   reset: (scenario?: MockScenario) => void;
 }
@@ -118,6 +142,8 @@ export function createMockDb(scenario: MockScenario = "default"): MockDb {
     findings: new Collection(),
     observations: new Collection(),
     ingestions: new Collection(),
+    importSources: new Collection(),
+    scheduledIngestions: new Map(),
     session: null,
     reset(nextScenario = "default") {
       for (const collection of [
@@ -129,10 +155,12 @@ export function createMockDb(scenario: MockScenario = "default"): MockDb {
         db.findings,
         db.observations,
         db.ingestions,
+        db.importSources,
       ]) {
         collection.clear();
       }
       db.customFieldAssignments.clear();
+      db.scheduledIngestions.clear();
       seed(db, nextScenario);
     },
   };

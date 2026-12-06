@@ -1,8 +1,9 @@
-import { FileUp } from "lucide-react";
-import { lazy } from "react";
+import { FileUp, Upload } from "lucide-react";
+import { lazy, useMemo } from "react";
 
 import { DetailPeek } from "@/components/detail-peek.tsx";
 import { IngestionList } from "@/features/imports/components/ingestion-list/index.tsx";
+import { useImportScan } from "@/features/imports/hooks/use-import-scan.ts";
 import { useIngestionTableSearchState } from "@/features/imports/hooks/use-ingestion-table-search-state.ts";
 import { usePageMeta } from "@/hooks/use-page-meta.tsx";
 import { useSelectedSearchParam } from "@/hooks/use-selected-search-param.ts";
@@ -29,7 +30,21 @@ export function ImportsPage({ search = {}, selected }: ImportsPageProps) {
     getId: (ingestion) => ingestion.id,
   });
 
-  usePageMeta({ title: "Imports", icon: FileUp });
+  const importScan = useImportScan();
+  const actions = useMemo(
+    () => [
+      {
+        label: "Import scan",
+        icon: Upload,
+        onClick: () => {
+          void importScan();
+        },
+      },
+    ],
+    [importScan],
+  );
+
+  usePageMeta({ title: "Imports", icon: FileUp, actions });
 
   return (
     <>

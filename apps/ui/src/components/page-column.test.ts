@@ -6,7 +6,6 @@ describe("isPageColumnPath", () => {
   it.each([
     "/settings/users/8f74bc56-0ac3-47ef-b7e6-8df2c42fb3c0/edit",
     "/vulnerabilities/8f74bc56-0ac3-47ef-b7e6-8df2c42fb3c0/edit",
-    "/findings/import",
   ])("puts %s in the page column", (pathname) => {
     expect(isPageColumnPath(pathname)).toBe(true);
   });
@@ -20,7 +19,7 @@ describe("isPageColumnPath", () => {
     expect(isPageColumnPath(pathname)).toBe(false);
   });
 
-  it.each(["/findings", "/assets/web-01", "/findings/renew", "/findings/new", "/assets/import"])(
+  it.each(["/findings", "/assets/web-01", "/findings/renew", "/findings/new", "/findings/import"])(
     "leaves %s full width",
     (pathname) => {
       expect(isPageColumnPath(pathname)).toBe(false);

@@ -1,4 +1,4 @@
-import { Plus, ShieldAlert } from "lucide-react";
+import { Plus, ShieldAlert, Upload } from "lucide-react";
 import { useMemo } from "react";
 
 import { DetailPeek } from "@/components/detail-peek.tsx";
@@ -9,6 +9,7 @@ import {
 } from "@/features/findings/components/finding-preview.tsx";
 import { useCreateFinding } from "@/features/findings/hooks/use-create-finding.ts";
 import { useFindingTableSearchState } from "@/features/findings/hooks/use-finding-table-search-state.ts";
+import { useImportScan } from "@/features/imports";
 import { usePageMeta } from "@/hooks/use-page-meta.tsx";
 import { useSelectedSearchParam } from "@/hooks/use-selected-search-param.ts";
 
@@ -21,6 +22,7 @@ interface FindingsPageProps {
 
 export function FindingsPage({ search = {}, selected }: FindingsPageProps) {
   const createFinding = useCreateFinding();
+  const importScan = useImportScan();
   const { filterState, onFilterStateChange, grouping, onGroupingChange } =
     useFindingTableSearchState({
       search,
@@ -36,14 +38,23 @@ export function FindingsPage({ search = {}, selected }: FindingsPageProps) {
   const actions = useMemo(
     () => [
       {
+        label: "Import scan",
+        icon: Upload,
+        variant: "outline" as const,
+        onClick: () => {
+          void importScan();
+        },
+      },
+      {
         label: "New finding",
         icon: Plus,
+        variant: "default" as const,
         onClick: () => {
           void createFinding();
         },
       },
     ],
-    [createFinding],
+    [createFinding, importScan],
   );
 
   usePageMeta({

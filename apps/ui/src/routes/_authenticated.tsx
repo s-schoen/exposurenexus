@@ -18,6 +18,7 @@ import {
   getFindingNavigationCounts,
   useCreateFinding,
 } from "@/features/findings";
+import { ImportScanDialog } from "@/features/imports";
 import { CreateRoleDialog } from "@/features/roles";
 import { CreateUserDialog, UserAvatar } from "@/features/users";
 import { CreateVulnerabilityDialog } from "@/features/vulnerabilities";
@@ -40,6 +41,7 @@ function Layout() {
       <CreateUserDialog.Root />
       <CreateRoleDialog.Root />
       <CreateCustomFieldDialog.Root />
+      <ImportScanDialog.Root />
       <Toaster />
       <SidebarProvider className="h-dvh min-h-0 flex-col overflow-hidden">
         <AppHeader

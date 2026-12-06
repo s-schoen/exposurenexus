@@ -18,7 +18,6 @@ import { Route as AuthenticatedAssetsIndexRouteImport } from "./routes/_authenti
 import { Route as AuthenticatedAssetsIdRouteImport } from "./routes/_authenticated/assets/$id";
 import { Route as AuthenticatedFindingsIndexRouteImport } from "./routes/_authenticated/findings/index";
 import { Route as AuthenticatedFindingsIdRouteImport } from "./routes/_authenticated/findings/$id";
-import { Route as AuthenticatedFindingsImportRouteImport } from "./routes/_authenticated/findings/import";
 import { Route as AuthenticatedFindingsTriageRouteImport } from "./routes/_authenticated/findings/triage";
 import { Route as AuthenticatedImportsIndexRouteImport } from "./routes/_authenticated/imports/index";
 import { Route as AuthenticatedImportsIdRouteImport } from "./routes/_authenticated/imports/$id";
@@ -82,12 +81,6 @@ const AuthenticatedFindingsIdRoute = AuthenticatedFindingsIdRouteImport.update({
   path: "/findings/$id",
   getParentRoute: () => AuthenticatedRoute,
 } as any);
-const AuthenticatedFindingsImportRoute =
-  AuthenticatedFindingsImportRouteImport.update({
-    id: "/findings/import",
-    path: "/findings/import",
-    getParentRoute: () => AuthenticatedRoute,
-  } as any);
 const AuthenticatedFindingsTriageRoute =
   AuthenticatedFindingsTriageRouteImport.update({
     id: "/findings/triage",
@@ -191,7 +184,6 @@ export interface FileRoutesByFullPath {
   "/settings": typeof AuthenticatedSettingsRouteWithChildren;
   "/assets/$id": typeof AuthenticatedAssetsIdRoute;
   "/findings/$id": typeof AuthenticatedFindingsIdRoute;
-  "/findings/import": typeof AuthenticatedFindingsImportRoute;
   "/findings/triage": typeof AuthenticatedFindingsTriageRoute;
   "/imports/$id": typeof AuthenticatedImportsIdRoute;
   "/vulnerabilities/$id": typeof AuthenticatedVulnerabilitiesIdRouteWithChildren;
@@ -217,7 +209,6 @@ export interface FileRoutesByTo {
   "/": typeof AuthenticatedIndexRoute;
   "/assets/$id": typeof AuthenticatedAssetsIdRoute;
   "/findings/$id": typeof AuthenticatedFindingsIdRoute;
-  "/findings/import": typeof AuthenticatedFindingsImportRoute;
   "/findings/triage": typeof AuthenticatedFindingsTriageRoute;
   "/imports/$id": typeof AuthenticatedImportsIdRoute;
   "/vulnerabilities/$id": typeof AuthenticatedVulnerabilitiesIdRouteWithChildren;
@@ -246,7 +237,6 @@ export interface FileRoutesById {
   "/_authenticated/": typeof AuthenticatedIndexRoute;
   "/_authenticated/assets/$id": typeof AuthenticatedAssetsIdRoute;
   "/_authenticated/findings/$id": typeof AuthenticatedFindingsIdRoute;
-  "/_authenticated/findings/import": typeof AuthenticatedFindingsImportRoute;
   "/_authenticated/findings/triage": typeof AuthenticatedFindingsTriageRoute;
   "/_authenticated/imports/$id": typeof AuthenticatedImportsIdRoute;
   "/_authenticated/vulnerabilities/$id": typeof AuthenticatedVulnerabilitiesIdRouteWithChildren;
@@ -275,7 +265,6 @@ export interface FileRouteTypes {
     | "/settings"
     | "/assets/$id"
     | "/findings/$id"
-    | "/findings/import"
     | "/findings/triage"
     | "/imports/$id"
     | "/vulnerabilities/$id"
@@ -301,7 +290,6 @@ export interface FileRouteTypes {
     | "/"
     | "/assets/$id"
     | "/findings/$id"
-    | "/findings/import"
     | "/findings/triage"
     | "/imports/$id"
     | "/vulnerabilities/$id"
@@ -329,7 +317,6 @@ export interface FileRouteTypes {
     | "/_authenticated/"
     | "/_authenticated/assets/$id"
     | "/_authenticated/findings/$id"
-    | "/_authenticated/findings/import"
     | "/_authenticated/findings/triage"
     | "/_authenticated/imports/$id"
     | "/_authenticated/vulnerabilities/$id"
@@ -418,13 +405,6 @@ declare module "@tanstack/react-router" {
       path: "/findings/$id";
       fullPath: "/findings/$id";
       preLoaderRoute: typeof AuthenticatedFindingsIdRouteImport;
-      parentRoute: typeof AuthenticatedRoute;
-    };
-    "/_authenticated/findings/import": {
-      id: "/_authenticated/findings/import";
-      path: "/findings/import";
-      fullPath: "/findings/import";
-      preLoaderRoute: typeof AuthenticatedFindingsImportRouteImport;
       parentRoute: typeof AuthenticatedRoute;
     };
     "/_authenticated/findings/triage": {
@@ -637,7 +617,6 @@ interface AuthenticatedRouteChildren {
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute;
   AuthenticatedAssetsIdRoute: typeof AuthenticatedAssetsIdRoute;
   AuthenticatedFindingsIdRoute: typeof AuthenticatedFindingsIdRoute;
-  AuthenticatedFindingsImportRoute: typeof AuthenticatedFindingsImportRoute;
   AuthenticatedFindingsTriageRoute: typeof AuthenticatedFindingsTriageRoute;
   AuthenticatedImportsIdRoute: typeof AuthenticatedImportsIdRoute;
   AuthenticatedVulnerabilitiesIdRoute: typeof AuthenticatedVulnerabilitiesIdRouteWithChildren;
@@ -653,7 +632,6 @@ const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedAssetsIdRoute: AuthenticatedAssetsIdRoute,
   AuthenticatedFindingsIdRoute: AuthenticatedFindingsIdRoute,
-  AuthenticatedFindingsImportRoute: AuthenticatedFindingsImportRoute,
   AuthenticatedFindingsTriageRoute: AuthenticatedFindingsTriageRoute,
   AuthenticatedImportsIdRoute: AuthenticatedImportsIdRoute,
   AuthenticatedVulnerabilitiesIdRoute:

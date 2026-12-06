@@ -1,12 +1,14 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { FileUp } from "lucide-react";
+import { FileUp, Upload } from "lucide-react";
 import { useMemo } from "react";
 
 import { DataList } from "@/components/data-list/data-list.tsx";
 import { DataListEmpty } from "@/components/data-list/empty-state.tsx";
+import { Button } from "@/components/ui/button.tsx";
 import { createIngestionColumns } from "@/features/imports/components/ingestion-list/columns.tsx";
 import { IngestionStatusIcon } from "@/features/imports/components/ingestion-status.tsx";
+import { useImportScan } from "@/features/imports/hooks/use-import-scan.ts";
 import { INGESTION_STATUS_ORDER, formatIngestionStatus } from "@/features/imports/lib/ingestion.ts";
 import { formatScannerSource } from "@/features/imports/lib/scanner-source.ts";
 import { createListIngestionsQueryOptions } from "@/features/imports/queries/ingestions.ts";
@@ -50,6 +52,7 @@ export function IngestionList({
   onSelectIngestion,
 }: IngestionListProps) {
   const navigate = useNavigate();
+  const importScan = useImportScan();
   const ingestionsQuery = useSuspenseQuery(createListIngestionsQueryOptions());
   // Without `user:read` the creator falls back to the unknown-user label.
   const usersQuery = useQuery(createListUsersQueryOptions());
@@ -76,7 +79,14 @@ export function IngestionList({
         void navigate({ to: "/imports/$id", params: { id: ingestion.id } });
       }}
       isRowActive={(ingestion) => ingestion.id === selectedIngestionId}
-      emptyState={<DataListEmpty icon={FileUp} message="No imports yet." />}
+      emptyState={
+        <DataListEmpty icon={FileUp} message="No imports yet.">
+          <Button variant="outline" onClick={() => void importScan()}>
+            <Upload />
+            Import scan
+          </Button>
+        </DataListEmpty>
+      }
     />
   );
 }
