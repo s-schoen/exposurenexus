@@ -58,7 +58,7 @@ describe("Classifier", () => {
     classifier.registerNormalizer("checkov", checkov.normalizer);
     nuclei.normalize.mockResolvedValue([candidate()]);
 
-    const result = await classifier.normalize("nuclei", scanData);
+    const { candidates: result } = await classifier.normalize("nuclei", scanData);
 
     expect(result).toHaveLength(1);
     expect(nuclei.normalize).toHaveBeenCalledExactlyOnceWith(scanData, logger);
@@ -106,7 +106,9 @@ describe("Classifier", () => {
       }),
     ]);
 
-    const [result] = await classifier.normalize("nuclei", scanData);
+    const {
+      candidates: [result],
+    } = await classifier.normalize("nuclei", scanData);
 
     expect(result?.weakness).toEqual({ identifiers: { cwe: ["CWE-89"] } });
     expect(result?.assetIdentifierCandidates).toEqual([
@@ -121,7 +123,9 @@ describe("Classifier", () => {
     const input = candidate({ source: "checkov" });
     normalize.mockResolvedValue([input]);
 
-    const [result] = await classifier.normalize("nuclei", scanData);
+    const {
+      candidates: [result],
+    } = await classifier.normalize("nuclei", scanData);
 
     expect(result).toEqual({ ...input, source: "nuclei" });
   });
@@ -133,7 +137,9 @@ describe("Classifier", () => {
     const sourceMetadata = { type: "http", meta: { paths: "/admin" }, "unknown-field": [1, 2, 3] };
     normalize.mockResolvedValue([candidate({ sourceMetadata })]);
 
-    const [result] = await classifier.normalize("nuclei", scanData);
+    const {
+      candidates: [result],
+    } = await classifier.normalize("nuclei", scanData);
 
     expect(result?.sourceMetadata).toEqual(sourceMetadata);
   });
@@ -166,10 +172,38 @@ describe("Classifier", () => {
     classifier.registerNormalizer("nuclei", normalizer);
     normalize.mockResolvedValue([candidate(overrides as Partial<ObservationCandidate>)]);
 
-    const result = await classifier.normalize("nuclei", scanData);
+    const { candidates: result } = await classifier.normalize("nuclei", scanData);
 
     expect(result).toEqual([]);
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith({ source: "nuclei" }, expect.any(String));
+  });
+
+  it("counts skipped candidates and keeps the valid ones", async () => {
+    const { classifier } = createClassifier();
+    const { normalizer, normalize } = createNormalizer();
+    classifier.registerNormalizer("nuclei", normalizer);
+    normalize.mockResolvedValue([
+      candidate({ sourceRecord: "record-1" }),
+      candidate({ sourceRecord: "record-2", weakness: { identifiers: { "not valid": ["x"] } } }),
+      candidate({ sourceRecord: "record-3", fingerprints: { "sarif/v1": ["abc"] } }),
+      candidate({ sourceRecord: "record-4" }),
+    ]);
+
+    const { candidates, skippedCount } = await classifier.normalize("nuclei", scanData);
+
+    expect(candidates.map(({ sourceRecord }) => sourceRecord)).toEqual(["record-1", "record-4"]);
+    expect(skippedCount).toBe(2);
+  });
+
+  it("reports no skipped candidates when every candidate is valid", async () => {
+    const { classifier } = createClassifier();
+    const { normalizer, normalize } = createNormalizer();
+    classifier.registerNormalizer("nuclei", normalizer);
+    normalize.mockResolvedValue([candidate()]);
+
+    await expect(classifier.normalize("nuclei", scanData)).resolves.toMatchObject({
+      skippedCount: 0,
+    });
   });
 
   it("canonicalizes source fingerprints from a normalizer", async () => {
@@ -180,7 +214,9 @@ describe("Classifier", () => {
       candidate({ fingerprints: { Semgrep: [" b_0 ", "a_0", "b_0"], bearer: [] } }),
     ]);
 
-    const [result] = await classifier.normalize("nuclei", scanData);
+    const {
+      candidates: [result],
+    } = await classifier.normalize("nuclei", scanData);
 
     expect(result?.fingerprints).toEqual({ semgrep: ["a_0", "b_0"] });
   });
@@ -191,7 +227,7 @@ describe("Classifier", () => {
     classifier.registerNormalizer("nuclei", normalizer);
     normalize.mockResolvedValue([candidate({ fingerprints: { "sarif/v1": ["abc"] } })]);
 
-    const result = await classifier.normalize("nuclei", scanData);
+    const { candidates: result } = await classifier.normalize("nuclei", scanData);
 
     expect(result).toEqual([]);
     expect(logger.warn).toHaveBeenCalledOnce();
@@ -210,7 +246,7 @@ describe("Classifier", () => {
       }),
     ]);
 
-    const result = await classifier.normalize("nuclei", scanData);
+    const { candidates: result } = await classifier.normalize("nuclei", scanData);
 
     expect(result).toEqual([]);
     expect(logger.warn).toHaveBeenCalledOnce();
@@ -227,7 +263,7 @@ describe("Classifier", () => {
       candidate({ sourceRecord: "record-2", title: "C" }),
     ]);
 
-    const result = await classifier.normalize("nuclei", scanData);
+    const { candidates: result } = await classifier.normalize("nuclei", scanData);
 
     expect(result.map((entry) => `${entry.sourceRecord}:${entry.title}`)).toEqual([
       "record-1:A",
@@ -243,7 +279,7 @@ describe("Classifier", () => {
     classifier.registerNormalizer("nuclei", normalizer);
     normalize.mockResolvedValue([]);
 
-    const result = await classifier.normalize("nuclei", scanData);
+    const { candidates: result } = await classifier.normalize("nuclei", scanData);
 
     expect(result).toEqual([]);
     expect(logger.warn).not.toHaveBeenCalled();
@@ -256,7 +292,7 @@ describe("Classifier", () => {
     const input = candidate({ weakness: { identifiers: {} }, assetIdentifierCandidates: [] });
     normalize.mockResolvedValue([input]);
 
-    const result = await classifier.normalize("nuclei", scanData);
+    const { candidates: result } = await classifier.normalize("nuclei", scanData);
 
     expect(result).toEqual([{ ...input, source: "nuclei" }]);
     expect(logger.warn).not.toHaveBeenCalled();

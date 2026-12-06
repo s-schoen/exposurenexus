@@ -35,7 +35,7 @@ describe("SemgrepJsonNormalizer fixture acceptance", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("semgrep", normalizer);
-    const candidates = await classifier.normalize("semgrep", input);
+    const candidates = (await classifier.normalize("semgrep", input)).candidates;
 
     expect(candidates).toHaveLength(68);
     expect(
@@ -238,10 +238,9 @@ describe("SemgrepJsonNormalizer candidate mapping", () => {
     classifier.registerNormalizer("semgrep", normalizer);
     const [direct] = (await normalize({ results: [raw] })).candidates;
     expect(direct.weakness.identifiers.semgrep).toEqual([raw.check_id]);
-    const [canonical] = await classifier.normalize(
-      "semgrep",
-      bytes({ results: [raw], time: { total: 123 } }),
-    );
+    const [canonical] = (
+      await classifier.normalize("semgrep", bytes({ results: [raw], time: { total: 123 } }))
+    ).candidates;
     expect(canonical).toMatchObject({
       title: raw.check_id,
       description: raw.extra.message,
@@ -426,7 +425,8 @@ describe("SemgrepJsonNormalizer weakness enrichment", () => {
       const log = logger();
       const classifier = new Classifier(log as unknown as Logger);
       classifier.registerNormalizer("semgrep", normalizer);
-      const candidates = await classifier.normalize("semgrep", bytes({ results: [raw] }));
+      const candidates = (await classifier.normalize("semgrep", bytes({ results: [raw] })))
+        .candidates;
       expect(candidates).toHaveLength(1);
       expect(candidates[0].weakness).toEqual({ identifiers: { semgrep: [raw.check_id] } });
       expect(candidates[0].sourceMetadata).toEqual({ provenance: { result: raw, document: {} } });
@@ -473,7 +473,8 @@ describe("SemgrepJsonNormalizer weakness enrichment", () => {
       const log = logger();
       const classifier = new Classifier(log as unknown as Logger);
       classifier.registerNormalizer("semgrep", normalizer);
-      const candidates = await classifier.normalize("semgrep", bytes({ results: records }));
+      const candidates = (await classifier.normalize("semgrep", bytes({ results: records })))
+        .candidates;
       expect(candidates).toHaveLength(records.length);
       expect(candidates[1].weakness).toEqual({
         identifiers: {
@@ -534,7 +535,8 @@ describe("SemgrepJsonNormalizer weakness enrichment", () => {
       const log = logger();
       const classifier = new Classifier(log as unknown as Logger);
       classifier.registerNormalizer("semgrep", normalizer);
-      const candidates = await classifier.normalize("semgrep", bytes({ results: [raw, raw] }));
+      const candidates = (await classifier.normalize("semgrep", bytes({ results: [raw, raw] })))
+        .candidates;
       expect(candidates).toHaveLength(2);
       for (const candidate of candidates) {
         expect(candidate.weakness).toEqual({
@@ -583,7 +585,7 @@ describe("SemgrepJsonNormalizer evidence, fingerprints and fixes", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("semgrep", normalizer);
-    const candidates = await classifier.normalize("semgrep", input);
+    const candidates = (await classifier.normalize("semgrep", input)).candidates;
 
     expect(candidates).toHaveLength(2);
     for (const [index, candidate] of candidates.entries()) {

@@ -1,7 +1,11 @@
 import { buildIngestionPlan } from "./plan.js";
 
 import type { AssetMatcher } from "../classification/asset-matcher.js";
-import type { Classifier, ObservationCandidate } from "../classification/classifier.js";
+import type {
+  Classifier,
+  NormalizedSource,
+  ObservationCandidate,
+} from "../classification/classifier.js";
 import type { FindingMatcher } from "../classification/finding-matcher.js";
 import type { MatchedBatch } from "./plan.js";
 import type { Ingestions } from "@exposurenexus/backend/ingestions";
@@ -24,7 +28,7 @@ export interface IngestionPipeline {
    *
    * An ingestion that is no longer `pending` is left alone. A source file that cannot be
    * normalized fails the ingestion with {@link parseFailedCode}. Unresolved candidates are
-   * logged and dropped.
+   * logged and dropped; the ingestion stores how many were skipped and unresolved per stage.
    *
    * @throws Operational failures, such as storage, database or matcher errors, and a plan
    * gone stale since matching, so the delivery is retried.
@@ -48,9 +52,9 @@ export function createIngestionPipeline(
         return;
       }
 
-      let candidates: ObservationCandidate[];
+      let normalized: NormalizedSource;
       try {
-        candidates = await classifier.normalize(ingestion.source, data);
+        normalized = await classifier.normalize(ingestion.source, data);
       } catch (error) {
         // Normalizer errors are log-safe by contract.
         const reason = error instanceof Error ? error.message : undefined;
@@ -63,13 +67,16 @@ export function createIngestionPipeline(
         return;
       }
 
+      const { candidates, skippedCount } = normalized;
       const unresolved: UnresolvedCounts = { asset: {}, finding: {} };
+      const unresolvedTotals = { asset: 0, finding: 0 };
       function drop(
         stage: keyof UnresolvedCounts,
         candidate: ObservationCandidate,
         decision: { reason: string; explanation: string },
       ) {
         unresolved[stage][decision.reason] = (unresolved[stage][decision.reason] ?? 0) + 1;
+        unresolvedTotals[stage] += 1;
         logger.warn(
           {
             sourceRecord: candidate.sourceRecord,
@@ -107,7 +114,15 @@ export function createIngestionPipeline(
         batches.push({ assetId, candidates: batch, decisions });
       }
 
-      const recorded = await ingestions.record(ingestionId, buildIngestionPlan(ingestion, batches));
+      const recorded = await ingestions.record(
+        ingestionId,
+        buildIngestionPlan(ingestion, batches),
+        {
+          skipped: skippedCount,
+          unresolvedAssets: unresolvedTotals.asset,
+          unresolvedFindings: unresolvedTotals.finding,
+        },
+      );
       if (recorded.status === "already_processed") {
         logger.info("ingestion already processed");
         return;
@@ -115,6 +130,7 @@ export function createIngestionPipeline(
       logger.info(
         {
           candidates: candidates.length,
+          skipped: skippedCount,
           newFindings: recorded.createdFindingIds.length,
           attachedObservations: recorded.attachedObservations,
           reopenedFindings: recorded.reopenedFindingIds.length,

@@ -54,7 +54,7 @@ describe.each(["direct", "classifier"] as const)("Trivy packages %s", (mode) => 
     classifier.registerNormalizer("trivy", normalizer);
     const candidates = await (mode === "direct"
       ? normalizer.normalize(input, typedLog)
-      : classifier.normalize("trivy", input));
+      : classifier.normalize("trivy", input).then(({ candidates }) => candidates));
     for (const candidate of candidates) {
       expect(candidate.source).toBe("trivy");
       expect(observationAffectedResourceSchema.safeParse(candidate.affectedResource).success).toBe(

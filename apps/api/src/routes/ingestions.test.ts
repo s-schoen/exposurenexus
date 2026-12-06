@@ -49,6 +49,16 @@ describe("ingestion routes", () => {
       sizeBytes: 1234,
       mimeType: "application/json",
     },
+    counts: {
+      candidates: 9,
+      skipped: 1,
+      observations: 6,
+      createdFindings: 2,
+      updatedFindings: 2,
+      reopenedFindings: 1,
+      unresolvedAssets: 2,
+      unresolvedFindings: 1,
+    },
   };
   const legacy: Ingestion = {
     id: "0f8c5f63-2f43-4c1b-9d62-4c4d8a1a9b10",
@@ -59,6 +69,7 @@ describe("ingestion routes", () => {
     createdBy: user.id,
     processedAt: null,
     importSource: null,
+    counts: null,
   };
 
   function createApp() {

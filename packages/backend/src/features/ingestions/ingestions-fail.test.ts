@@ -89,8 +89,16 @@ describe("ingestion failure", () => {
       status: "failed",
       processedAt: expect.any(Date),
       failureCode: "ingestion.parse_failed",
+      skippedCount: null,
+      observationCount: null,
+      createdFindingCount: null,
+      updatedFindingCount: null,
+      reopenedFindingCount: null,
+      unresolvedAssetCount: null,
+      unresolvedFindingCount: null,
     });
     expect(failed.processedAt!.getTime()).toBeGreaterThanOrEqual(before);
+    await expect(ingestions().get(id)).resolves.toMatchObject({ status: "failed", counts: null });
     expect(importSources.readByID).not.toHaveBeenCalled();
   });
 

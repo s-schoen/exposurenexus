@@ -33,7 +33,7 @@ describe("BearerJsonNormalizer fixture acceptance", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("bearer", normalizer);
-    const candidates = await classifier.normalize("bearer", input);
+    const candidates = (await classifier.normalize("bearer", input)).candidates;
 
     expect(candidates).toHaveLength(400);
     expect(
@@ -254,16 +254,18 @@ describe("BearerJsonNormalizer jsonv2 envelope", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("bearer", normalizer);
-    const candidates = await classifier.normalize("bearer", input);
-    const grouped = await classifier.normalize(
-      "bearer",
-      bytes(
-        raw.findings.reduce<Record<string, typeof raw.findings>>((buckets, result) => {
-          (buckets[result.severity] ??= []).push(result);
-          return buckets;
-        }, {}),
-      ),
-    );
+    const candidates = (await classifier.normalize("bearer", input)).candidates;
+    const grouped = (
+      await classifier.normalize(
+        "bearer",
+        bytes(
+          raw.findings.reduce<Record<string, typeof raw.findings>>((buckets, result) => {
+            (buckets[result.severity] ??= []).push(result);
+            return buckets;
+          }, {}),
+        ),
+      )
+    ).candidates;
 
     expect(candidates).toHaveLength(400);
     expect(grouped).toHaveLength(400);
@@ -759,7 +761,7 @@ describe("BearerJsonNormalizer text and weakness", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("bearer", normalizer);
-    const candidates = await classifier.normalize("bearer", bytes({ high: [record] }));
+    const candidates = (await classifier.normalize("bearer", bytes({ high: [record] }))).candidates;
     expect(candidates).toHaveLength(1);
     expect(candidates[0].weakness).toEqual({
       identifiers: { bearer: [record.id], cwe: ["CWE-79", "CWE-798", "CWE-89"] },

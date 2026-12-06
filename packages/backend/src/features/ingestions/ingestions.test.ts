@@ -181,6 +181,13 @@ describe("ingestion submission", () => {
         status: "pending",
         processedAt: null,
         failureCode: null,
+        skippedCount: null,
+        observationCount: null,
+        createdFindingCount: null,
+        updatedFindingCount: null,
+        reopenedFindingCount: null,
+        unresolvedAssetCount: null,
+        unresolvedFindingCount: null,
       },
     ]);
     const jobs = await createJobRepository(testDb.db).listAll();

@@ -9,7 +9,7 @@ import { ApplicationError } from "../../application-error.js";
 import type { Database } from "../../database/index.js";
 import type { FindingTable } from "../findings/finding-table.js";
 import type { ObservationTable } from "../findings/observation-table.js";
-import type { ValidIngestionPlan } from "./ingestion-plan.js";
+import type { PipelineCounts, ValidIngestionPlan } from "./ingestion-plan.js";
 import type { Insertable, Transaction } from "kysely";
 
 export type RecordedIngestion =
@@ -39,6 +39,7 @@ export async function recordIngestionPlan(
   transaction: Transaction<Database>,
   ingestionId: string,
   plan: ValidIngestionPlan,
+  counts: PipelineCounts,
 ): Promise<RecordedIngestion> {
   const ingestion = await transaction
     .selectFrom("ingestion")
@@ -168,7 +169,17 @@ export async function recordIngestionPlan(
   }
   await transaction
     .updateTable("ingestion")
-    .set({ status: "completed", processedAt: now })
+    .set({
+      status: "completed",
+      processedAt: now,
+      skippedCount: counts.skipped,
+      observationCount: observationRows.length,
+      createdFindingCount: findingRows.length,
+      updatedFindingCount: attachedFindingIds.length,
+      reopenedFindingCount: reopenedFindingIds.length,
+      unresolvedAssetCount: counts.unresolvedAssets,
+      unresolvedFindingCount: counts.unresolvedFindings,
+    })
     .where("id", "=", ingestionId)
     .execute();
 

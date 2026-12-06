@@ -62,7 +62,7 @@ describe.each(["direct", "classifier"] as const)("TrivyNormalizer %s", (mode) =>
     classifier.registerNormalizer("trivy", normalizer);
     const candidates = await (mode === "direct"
       ? normalizer.normalize(input, typedLog)
-      : classifier.normalize("trivy", input));
+      : classifier.normalize("trivy", input).then(({ candidates }) => candidates));
     for (const candidate of candidates) {
       expect(candidate.source).toBe("trivy");
       expect(observationAffectedResourceSchema.safeParse(candidate.affectedResource).success).toBe(
@@ -1381,7 +1381,7 @@ it("lets classifier registration stamp trivy and canonicalize native weakness id
     ]),
   );
   const direct = await normalizer.normalize(input, log as unknown as Logger);
-  const candidates = await classifier.normalize("trivy", input);
+  const candidates = (await classifier.normalize("trivy", input)).candidates;
   expect(candidates).toEqual([
     { ...direct[0], source: "trivy", weakness: weaknessSchema.parse(direct[0].weakness) },
   ]);

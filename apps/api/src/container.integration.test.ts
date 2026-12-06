@@ -356,6 +356,13 @@ describe("API backend cutover", () => {
         status: "pending",
         processedAt: null,
         failureCode: null,
+        skippedCount: null,
+        observationCount: null,
+        createdFindingCount: null,
+        updatedFindingCount: null,
+        reopenedFindingCount: null,
+        unresolvedAssetCount: null,
+        unresolvedFindingCount: null,
       },
     ]);
     const pendingJobs = await testDb.db.selectFrom("job").selectAll().execute();

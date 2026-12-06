@@ -64,6 +64,17 @@ export interface Normalizer {
   normalize(scanData: Uint8Array, logger: Logger): Promise<ObservationCandidate[]>;
 }
 
+/** The canonical candidates of one source file and how many the classifier dropped. */
+export interface NormalizedSource {
+  /** Canonical candidates in source order, possibly empty. */
+  candidates: ObservationCandidate[];
+  /**
+   * Candidates dropped because their weakness, asset identifiers or fingerprints failed
+   * validation. Records a normalizer leaves out because they aren't findings are not counted.
+   */
+  skippedCount: number;
+}
+
 export class Classifier {
   private readonly normalizers: Map<string, Normalizer>;
   private readonly logger: Logger;
@@ -94,11 +105,11 @@ export class Classifier {
    *
    * @param source Registered scanner source key used to select a normalizer.
    * @param scanData Raw bytes of the source file.
-   * @returns Canonical candidates, possibly empty.
+   * @returns Canonical candidates, possibly empty, and the number of skipped candidates.
    * @throws An `Error` when no normalizer is registered for `source`, or the
    * parser throws.
    */
-  public async normalize(source: string, scanData: Uint8Array): Promise<ObservationCandidate[]> {
+  public async normalize(source: string, scanData: Uint8Array): Promise<NormalizedSource> {
     const normalizer = this.normalizers.get(source);
 
     if (normalizer === undefined) {
@@ -109,6 +120,7 @@ export class Classifier {
 
     const parsed = await normalizer.normalize(scanData, this.logger);
     const candidates: ObservationCandidate[] = [];
+    let skippedCount = 0;
 
     for (const candidate of parsed) {
       const weakness = weaknessSchema.safeParse(candidate.weakness);
@@ -119,6 +131,7 @@ export class Classifier {
 
       if (!weakness.success || !assetIdentifiers.success || !fingerprints.success) {
         this.logger.warn({ source }, "skipping observation candidate with invalid identifiers");
+        skippedCount += 1;
         continue;
       }
 
@@ -131,6 +144,6 @@ export class Classifier {
       });
     }
 
-    return candidates;
+    return { candidates, skippedCount };
   }
 }

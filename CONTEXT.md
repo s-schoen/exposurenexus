@@ -450,9 +450,21 @@ an observation reopens an `inactive` or `mitigated` finding as `active` and keep
 triage. If an asset or finding changed after matching, the plan is stale and nothing
 is written; processing is retried on fresh data. A scan with no candidates, or with
 only unresolved ones, still completes. Importing the same file twice creates two
-ingestions and duplicate observations. Ingestion scope and stored processed, created,
-skipped, and unresolved record accounting are deferred. Manual observations do not
-belong to ingestions.
+ingestions and duplicate observations. Ingestion scope is deferred. Manual observations
+do not belong to ingestions.
+
+A **skipped** candidate is one the classifier drops because its weakness, asset
+identifiers, or fingerprints fail validation; records a scanner reports that aren't
+findings, such as inventory entries, are left out before classification and are not
+counted. An **unresolved** candidate is one asset matching or finding matching
+abstained on. Recording a plan stores, with the completion, how many candidates were
+skipped, how many observations were written, how many findings were created, how many
+existing findings received observations (**updated**) and how many of those were
+reopened, and how many candidates stayed unresolved at the asset stage and at the
+finding stage. Every candidate that reaches matching either becomes one observation or
+stays unresolved at one stage, so the **candidates** of an ingestion are its
+observations plus its unresolved candidates. Pending and failed ingestions, and those
+completed before counts were stored, have no recorded counts.
 
 ### Import Source
 

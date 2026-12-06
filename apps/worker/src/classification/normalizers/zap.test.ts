@@ -46,7 +46,7 @@ describe("ZapSarifNormalizer", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("zap", normalizer);
-    const candidates = await classifier.normalize("zap", input);
+    const candidates = (await classifier.normalize("zap", input)).candidates;
     expect(candidates).toHaveLength(46);
     expect(
       new Set(
@@ -168,10 +168,9 @@ describe("ZapSarifNormalizer", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("zap", normalizer);
-    const candidates = await classifier.normalize(
-      "zap",
-      bytes(report([run([result(), result()])])),
-    );
+    const candidates = (
+      await classifier.normalize("zap", bytes(report([run([result(), result()])])))
+    ).candidates;
     expect(candidates.map((candidate) => candidate.sourceRecord)).toEqual([
       "/runs/0/results/0",
       "/runs/0/results/1",
@@ -437,7 +436,7 @@ describe("ZapSarifNormalizer", () => {
     expect(JSON.stringify(log.warn.mock.calls)).not.toMatch(/SECRET|payload|example\.com/u);
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("zap", normalizer);
-    expect(await classifier.normalize("zap", bytes(raw))).toHaveLength(1);
+    expect((await classifier.normalize("zap", bytes(raw))).candidates).toHaveLength(1);
   });
 
   it("preserves multiline evidence, attacks, truncated and binary bodies, and surrounding provenance", async () => {
@@ -581,10 +580,9 @@ describe("ZapSarifNormalizer", () => {
     const log = logger();
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("zap", normalizer);
-    const candidates = await classifier.normalize(
-      "zap",
-      bytes(report([run([result({ webRequest: { target } })])])),
-    );
+    const candidates = (
+      await classifier.normalize("zap", bytes(report([run([result({ webRequest: { target } })])])))
+    ).candidates;
     expect(candidates).toHaveLength(1);
     expect(candidates[0]).toMatchObject({
       affectedResource: { type: "unspecified" },

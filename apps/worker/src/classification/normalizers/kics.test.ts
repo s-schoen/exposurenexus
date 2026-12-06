@@ -45,7 +45,7 @@ describe.each(["direct", "classifier"] as const)("KicsNormalizer %s", (mode) => 
     classifier.registerNormalizer("kics", normalizer);
     const candidates = await (mode === "direct"
       ? normalizer.normalize(input, typedLog)
-      : classifier.normalize("kics", input));
+      : classifier.normalize("kics", input).then(({ candidates }) => candidates));
     for (const candidate of candidates) {
       expect(observationAffectedResourceSchema.safeParse(candidate.affectedResource).success).toBe(
         true,
@@ -948,7 +948,7 @@ it("lets classifier registration stamp the source and canonicalize opaque rule i
   );
   const direct = await normalizer.normalize(input, log as unknown as Logger);
   expect(direct[0].weakness.identifiers.kics).toEqual([" custom/RULE:1 "]);
-  const candidates = await classifier.normalize("kics", input);
+  const candidates = (await classifier.normalize("kics", input)).candidates;
   expect(candidates).toEqual([
     { ...direct[0], source: "kics", weakness: weaknessSchema.parse(direct[0].weakness) },
   ]);
