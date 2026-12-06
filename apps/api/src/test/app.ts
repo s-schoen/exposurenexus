@@ -25,6 +25,7 @@ interface CreateTestAppOptions {
   findingStatsRoute?: Hono<{ Variables: ContextVariables }>;
   findingRoute?: Hono<{ Variables: ContextVariables }>;
   importerRoute?: Hono<{ Variables: ContextVariables }>;
+  ingestionRoute?: Hono<{ Variables: ContextVariables }>;
 }
 
 const passthrough: MiddlewareHandler<{ Variables: ContextVariables }> = async (_c, next) => {
@@ -93,5 +94,6 @@ export function createTestApp(options: CreateTestAppOptions = {}) {
     findingStatsRoute: options.findingStatsRoute ?? protectedEmptyRoute,
     findingRoute: options.findingRoute ?? protectedEmptyRoute,
     importerRoute: options.importerRoute ?? protectedEmptyRoute,
+    ingestionRoute: options.ingestionRoute ?? protectedEmptyRoute,
   });
 }

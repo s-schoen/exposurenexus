@@ -30,6 +30,7 @@ import { createAuthRoute } from "./routes/auth.js";
 import { createFindingRoute } from "./routes/findings.js";
 import health from "./routes/health.js";
 import { createImportRoute } from "./routes/import.js";
+import { createIngestionRoute } from "./routes/ingestions.js";
 import { createRoleRoute } from "./routes/roles.js";
 import { createFindingStatsRoute } from "./routes/stats.js";
 import { createUserRoute } from "./routes/users.js";
@@ -132,6 +133,7 @@ export function createAppContainer(options: CreateAppContainerOptions) {
       requireDomainPermission,
       ingestions,
     }),
+    ingestionRoute: createIngestionRoute(ingestions, { requireDomainPermission }),
   };
 
   const middleware = {
