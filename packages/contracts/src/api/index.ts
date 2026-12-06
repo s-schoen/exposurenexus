@@ -4,6 +4,8 @@ import { dateSchema } from "../model/date.js";
 import { ScannerSource } from "../model/observation.js";
 import { userProfileSchema } from "../model/user.js";
 
+import type { Ingestion } from "../model/ingestion.js";
+
 interface APIReply {
   correlationId: string;
 }
@@ -75,3 +77,6 @@ export const submitImportSourceDataReplySchema = z.strictObject({
 export type RegisterImportSource = z.infer<typeof registerImportSourceSchema>;
 export type RegisterImportSourceDataReply = z.infer<typeof registerImportSourceDataReplySchema>;
 export type SubmitImportSourceDataReply = z.infer<typeof submitImportSourceDataReplySchema>;
+
+export type IngestionDataReply = APISingleDataReply<Ingestion>;
+export type IngestionListDataReply = APIArrayDataReply<Ingestion>;
