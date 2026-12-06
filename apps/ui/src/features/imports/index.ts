@@ -1,3 +1,5 @@
+export { ImportScanDialog } from "@/features/imports/components/import-scan-dialog.tsx";
+export { useImportScan } from "@/features/imports/hooks/use-import-scan.ts";
 export { ImportDetailPage } from "@/features/imports/pages/import-detail-page.tsx";
 export { ImportsPage } from "@/features/imports/pages/imports-page.tsx";
 export { validateIngestionTableSearch } from "@/features/imports/hooks/use-ingestion-table-search-state.ts";

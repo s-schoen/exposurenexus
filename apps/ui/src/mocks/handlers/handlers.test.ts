@@ -1,3 +1,5 @@
+import { Blob as NodeBlob } from "node:buffer";
+
 import {
   AssetEnvironment,
   AssetLifecycleState,
@@ -9,9 +11,10 @@ import {
   AssetCustomFieldValueSource,
 } from "@exposurenexus/contracts/model/asset-custom-field";
 import { FindingStatus } from "@exposurenexus/contracts/model/finding";
+import { ScannerSource } from "@exposurenexus/contracts/model/observation";
 import { builtInRoleIds } from "@exposurenexus/contracts/model/rbac";
 import { VulnerabilitySeverity } from "@exposurenexus/contracts/model/vulnerability";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 
 import {
   createAsset,
@@ -37,6 +40,7 @@ import {
   listFindingObservations,
   moveFindingObservation,
 } from "@/features/findings/api/findings.ts";
+import { registerImportSource, uploadImportSource } from "@/features/imports/api/import-sources.ts";
 import { getIngestionByID, listIngestions } from "@/features/imports/api/ingestions.ts";
 import {
   createRole,
@@ -66,6 +70,10 @@ import {
   buildIngestion,
   buildRole,
 } from "@/mocks/fixtures/index.ts";
+import {
+  MOCK_IMPORT_MAX_SIZE_BYTES,
+  MOCK_INGESTION_DURATION_MS,
+} from "@/mocks/handlers/ingestions.ts";
 import { db, mockApiError, seedScenario } from "@/test/msw.ts";
 
 import type { CreateManualFinding } from "@exposurenexus/contracts/model/finding";
@@ -141,6 +149,62 @@ describe("resources", () => {
       statusCode: 404,
       message: "Ingestion does not exist",
     });
+  });
+
+  it("registers and uploads a scan, which the mock worker finishes after a few seconds", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const upload = async (name: string, content = "{}") => {
+      const { importSourceId } = await registerImportSource({
+        source: ScannerSource.Trivy,
+        originalFilename: name,
+        sizeBytes: content.length,
+        mimeType: "application/json",
+      });
+      return uploadImportSource(importSourceId, new NodeBlob([content]) as unknown as Blob);
+    };
+
+    const { ingestionId, importSourceId } = await upload("trivy.json");
+    const { ingestionId: invalidId } = await upload("invalid.json");
+    expect(await getIngestionByID(ingestionId)).toMatchObject({
+      status: "pending",
+      importSource: { id: importSourceId, originalFilename: "trivy.json", sizeBytes: 2 },
+    });
+
+    vi.advanceTimersByTime(MOCK_INGESTION_DURATION_MS);
+    expect(await getIngestionByID(ingestionId)).toMatchObject({
+      status: "completed",
+      counts: { observations: 6, createdFindings: 3 },
+    });
+    expect(await getIngestionByID(invalidId)).toMatchObject({
+      status: "failed",
+      failureCode: "ingestion.parse_failed",
+    });
+  });
+
+  it("rejects oversized registrations, reused registrations and short uploads", async () => {
+    await expect(
+      registerImportSource({
+        source: ScannerSource.Zap,
+        originalFilename: "huge.json",
+        sizeBytes: MOCK_IMPORT_MAX_SIZE_BYTES + 1,
+      }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+
+    const { importSourceId } = await registerImportSource({
+      source: ScannerSource.Zap,
+      originalFilename: "zap.json",
+      sizeBytes: 10,
+    });
+    await expect(
+      uploadImportSource(importSourceId, new NodeBlob(["short"]) as unknown as Blob),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    // The failed attempt consumed the registration.
+    await expect(
+      uploadImportSource(importSourceId, new NodeBlob(["0123456789"]) as unknown as Blob),
+    ).rejects.toMatchObject({ statusCode: 409 });
   });
 
   it("derives finding statistics and observation fields", async () => {

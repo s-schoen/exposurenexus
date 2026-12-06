@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Plus, ShieldAlert } from "lucide-react";
+import { Plus, ShieldAlert, Upload } from "lucide-react";
 import { useMemo } from "react";
 
 import { DataList } from "@/components/data-list/data-list.tsx";
@@ -18,6 +18,7 @@ import { useCreateFinding } from "@/features/findings/hooks/use-create-finding.t
 import { useDeleteFindings } from "@/features/findings/hooks/use-finding-record-actions.tsx";
 import { formatFindingStatus } from "@/features/findings/lib/format.ts";
 import { createListFindingsQueryOptions } from "@/features/findings/queries/findings.ts";
+import { useImportScan } from "@/features/imports";
 import {
   ASSIGNEE_LABELS,
   UserAvatar,
@@ -70,6 +71,7 @@ export function FindingList({
 }: FindingListProps) {
   const navigate = useNavigate();
   const createFinding = useCreateFinding();
+  const importScan = useImportScan();
   const deleteFindings = useDeleteFindings();
   const findingsQuery = useSuspenseQuery(createListFindingsQueryOptions());
   const assetsQuery = useSuspenseQuery(createListAssetsQueryOptions());
@@ -178,10 +180,16 @@ export function FindingList({
       emptyState={
         emptyState ?? (
           <DataListEmpty icon={ShieldAlert} message="No findings yet.">
-            <Button variant="outline" onClick={() => void createFinding()}>
-              <Plus />
-              New finding
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button variant="outline" onClick={() => void importScan()}>
+                <Upload />
+                Import scan
+              </Button>
+              <Button variant="outline" onClick={() => void createFinding()}>
+                <Plus />
+                New finding
+              </Button>
+            </div>
           </DataListEmpty>
         )
       }

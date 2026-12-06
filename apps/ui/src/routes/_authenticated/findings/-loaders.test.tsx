@@ -5,7 +5,6 @@ import { createAssetByIDQueryOptions, createListAssetsQueryOptions } from "@/fea
 import { createFindingByIDQueryOptions, createListFindingsQueryOptions } from "@/features/findings";
 import { createListUsersQueryOptions } from "@/features/users";
 import { Route as DetailRoute } from "@/routes/_authenticated/findings/$id.tsx";
-import { Route as ImportRoute } from "@/routes/_authenticated/findings/import.tsx";
 import { Route as IndexRoute } from "@/routes/_authenticated/findings/index.tsx";
 import { Route as TriageRoute } from "@/routes/_authenticated/findings/triage.tsx";
 
@@ -111,9 +110,5 @@ describe("finding critical-data loaders", () => {
       }),
     ).rejects.toThrow("Finding failed");
     expect(ensure).toHaveBeenCalledTimes(1);
-  });
-
-  it("keeps import loader-free", () => {
-    expect(ImportRoute.options.loader).toBeUndefined();
   });
 });

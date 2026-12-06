@@ -112,12 +112,12 @@ AGPL-3.0: re-declare single values under our token names, never copy their files
   permissions `PERMISSION_RESOURCE_ORDER` / `PERMISSION_VERB_ORDER` (`features/roles/lib/role.ts`). Never list API keys
   in `Object.entries` order. A label/value pair, such as a select option, shows the label first.
 - **Imports:** `src/features/imports/` shows ingestions as "Imports" at `/imports` and `/imports/$id` (UI copy says
-  import, code says ingestion). It is read-only: no record actions, and the list, page and peek poll every 2 s while
-  an ingestion is pending. Scanner names read through `formatScannerSource` (`src/lib/scanner-source.ts`), which shows
+  import, code says ingestion). Imports have no record actions; new ones come from the import scan dialog (see Resource
+  Mutation Policy). The list, page and peek poll every 2 s while an ingestion is pending. Scanner names read through `formatScannerSource` (`src/lib/scanner-source.ts`), which shows
   unknown historical sources as they are.
 - **Building blocks:** lists use `src/components/data-list/` rows with property chips; detail pages use
   `src/components/properties-panel/` (`DetailLayout`, `DetailSection`, `PropertiesPanel`, `PropertySelect`); row clicks
-  open `DetailPeek`; edit forms and the import form sit in `PageColumn`.
+  open `DetailPeek`; edit forms sit in `PageColumn`.
 - **Detail sections:** key/value content is `DetailFields` of `DetailField`s, whose key column and value inset match
   `PropertyRow`, so values line up with the properties panel. Related records are a `DetailList` of plain
   `DetailListItem` rows; trays are for list fields in forms only. Row actions sit in the row's `actions` slot
@@ -172,8 +172,12 @@ AGPL-3.0: re-declare single values under our token names, never copy their files
   invalidation.
 - Resource mutations include findings, observations, finding-to-vulnerability catalog links, assets and asset ownership,
   asset custom field definitions/assignments/values, vulnerabilities, users, and roles.
-- Keep the UI import page disabled. The API accepts metadata and bytes and the worker only reads/logs input; this is not
-  imported observations. See `docs/import-sources.md` before changing the import workflow.
+- Importing a scan is `ImportScanDialog` (`features/imports`), opened by "Import scan" on the Imports and Findings
+  headers and empty states. `useIngestionLifecycle().importScan` registers the file (`POST /api/findings/import`), then
+  uploads its bytes (`PUT /api/findings/import/:id/content`), which starts an ingestion the worker processes. Every
+  attempt registers again, because the first upload attempt consumes a registration. The dialog shows failures inline,
+  not as toasts. A network error or 5xx on upload leaves open whether the server accepted it, and importing the same
+  file twice duplicates its observations, so the dialog points to Imports before a retry. Cancel aborts the upload.
 - Exceptions include auth/session cache clearing, pure local UI state, form validation and draft state, clipboard actions,
   dialogs, filters, search params, and tests. Tests seed API-backed state in the mock DB; hook tests may also seed
   query cache entries to check what gets invalidated.

@@ -5,7 +5,7 @@ interface DataListEmptyProps {
   icon: LucideIcon;
   /** One short line. */
   message: string;
-  /** At most one button. */
+  /** One action, or a row of the ways to add a record (Findings: import or create). */
   children?: ReactNode;
 }
 

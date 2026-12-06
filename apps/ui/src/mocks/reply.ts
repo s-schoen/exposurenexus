@@ -16,9 +16,13 @@ function nextCorrelationId(): string {
   return `mock-${correlationSequence}`;
 }
 
-export function replyObject<T extends object>(data: T, { created = false } = {}): Response {
+/** 200 by default; `created` answers 201 and `accepted` 202, as the API does for queued work. */
+export function replyObject<T extends object>(
+  data: T,
+  { created = false, accepted = false } = {},
+): Response {
   const reply: APISingleDataReply<T> = { correlationId: nextCorrelationId(), data };
-  return HttpResponse.json(reply, { status: created ? 201 : 200 });
+  return HttpResponse.json(reply, { status: created ? 201 : accepted ? 202 : 200 });
 }
 
 export function replyArray<T extends object>(items: Array<T>): Response {

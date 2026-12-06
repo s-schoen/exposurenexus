@@ -11,6 +11,7 @@ import {
   SEED_USERS,
   SEED_VULNERABILITIES,
 } from "@/mocks/fixtures/index.ts";
+import { expectConsoleLog } from "@/test/console.ts";
 import { db, holdApiResponses, mockApiError, recordApiRequests, seedScenario } from "@/test/msw.ts";
 import { renderApp } from "@/test/render-app.tsx";
 
@@ -812,11 +813,11 @@ describe("creating findings", () => {
   });
 });
 
-describe("importing findings", () => {
-  it("shows the import form in the page column", async () => {
+describe("the removed import page", () => {
+  it("leaves /findings/import to the finding page, which finds no such finding", async () => {
+    expectConsoleLog("finding with id import does not exist");
     renderApp({ path: "/findings/import" });
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Import findings" })).toBeVisible();
-    expect(screen.getByRole("button", { name: "Import findings unavailable" })).toBeDisabled();
+    expect(await screen.findByText("This finding doesn't exist or was deleted.")).toBeVisible();
   });
 });

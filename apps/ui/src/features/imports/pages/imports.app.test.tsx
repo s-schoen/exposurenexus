@@ -1,15 +1,22 @@
-import { screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { File as NodeFile } from "node:buffer";
+
+import { builtInRoleIds } from "@exposurenexus/contracts/model/rbac";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { INGESTION_POLL_INTERVAL_MS } from "@/features/imports/queries/ingestions.ts";
+import { APIError } from "@/lib/api-client.ts";
 import {
   SEED_INGESTIONS,
   SEED_USERS,
+  buildAuthSession,
   buildIngestion,
   buildIngestionCounts,
+  buildUser,
 } from "@/mocks/fixtures/index.ts";
 import { expectConsoleLog } from "@/test/console.ts";
-import { db, mockApiError, recordApiRequests } from "@/test/msw.ts";
+import { db, holdApiResponses, mockApiError, recordApiRequests, server } from "@/test/msw.ts";
 import { renderApp } from "@/test/render-app.tsx";
 
 // Whole-app tests: real router, queries and polling against the MSW mock API.
@@ -257,5 +264,213 @@ describe("import peek", () => {
       () => expect(within(peek).getByRole("definition", { name: "New" })).toHaveTextContent("4"),
       POLL_TIMEOUT,
     );
+  });
+});
+
+describe("importing a scan", () => {
+  const REGISTER = "POST /api/findings/import";
+
+  // Vitest can't send jsdom's File as a fetch body under jsdom 30; Node's File uploads the same way
+  // a browser's does.
+  function scanFile(name = "trivy-report.json", content = '{"Results":[]}') {
+    return new NodeFile([content], name, { type: "application/json" }) as unknown as File;
+  }
+
+  async function openFromImportsHeader() {
+    const view = renderApp({ path: "/imports" });
+    await view.user.click(await screen.findByRole("button", { name: "Import scan" }));
+    const dialog = await screen.findByRole("dialog", { name: "Import scan" });
+    return { ...view, dialog };
+  }
+
+  async function fillIn(
+    { user, dialog }: { user: ReturnType<typeof renderApp>["user"]; dialog: HTMLElement },
+    file = scanFile(),
+  ) {
+    await user.click(within(dialog).getByRole("combobox", { name: "Scanner" }));
+    await user.click(await screen.findByRole("option", { name: "Trivy" }));
+    await user.upload(within(dialog).getByLabelText("File"), file);
+  }
+
+  function submitButton(dialog: HTMLElement) {
+    return within(dialog).getByRole("button", { name: /Import scan|Uploading…/ });
+  }
+
+  function apiErrorLog(status: number) {
+    return (args: ReadonlyArray<unknown>) =>
+      args.some((arg) => arg instanceof APIError && arg.statusCode === status);
+  }
+
+  it.each([
+    ["the Imports header", "/imports", "default", "header"],
+    ["the Imports empty state", "/imports", "empty", "main"],
+    ["the Findings header", "/findings", "default", "header"],
+    ["the Findings empty state", "/findings", "empty", "list"],
+  ] as const)("opens from %s", async (_, path, scenario, scope) => {
+    const { user } = renderApp({ path, scenario });
+    await screen.findByRole("heading", { level: 1 });
+
+    const buttons = await screen.findAllByRole("button", { name: "Import scan" });
+    const button =
+      scope === "header"
+        ? buttons.find((candidate) => candidate.closest("header"))
+        : buttons.find((candidate) => !candidate.closest("header"));
+    await user.click(button!);
+
+    expect(await screen.findByRole("dialog", { name: "Import scan" })).toBeVisible();
+  });
+
+  it("registers and uploads the file, then opens the new import until it completes", async () => {
+    const { dialog, router, user } = await openFromImportsHeader();
+    await fillIn({ user, dialog });
+    await user.click(submitButton(dialog));
+
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/imports\/[\w-]+$/));
+    expect(screen.queryByRole("dialog", { name: "Import scan" })).not.toBeInTheDocument();
+    const id = router.state.location.pathname.split("/").at(-1)!;
+    expect(db.ingestions.get(id)).toMatchObject({
+      source: "trivy",
+      status: "pending",
+      importSource: {
+        originalFilename: "trivy-report.json",
+        sizeBytes: 14,
+        mimeType: "application/json",
+      },
+    });
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "trivy-report.json" }),
+    ).toBeVisible();
+    await waitFor(() => expect(count("New")).toHaveTextContent("3"), { timeout: 6000 });
+    expect(db.ingestions.get(id)?.status).toBe("completed");
+  }, 10_000);
+
+  it("asks for a scanner and a file without calling the API", async () => {
+    const { dialog, user } = await openFromImportsHeader();
+    const requests = recordApiRequests();
+
+    await user.click(submitButton(dialog));
+
+    expect(within(dialog).getByText("Choose the scanner that wrote the file.")).toBeVisible();
+    expect(within(dialog).getByText("Choose a file to import.")).toBeVisible();
+    expect(requests).toEqual([]);
+  });
+
+  it("keeps the first of several dropped files and says so", async () => {
+    const { dialog } = await openFromImportsHeader();
+    const zone = within(dialog).getByText("Drop a scan file or choose one").closest("label")!;
+    const files = [scanFile("first.json"), scanFile("second.json")];
+
+    // jsdom has no DataTransfer; a FileList-like array stands in for the dropped files.
+    const fileList = Object.assign([...files], { item: (index: number) => files[index] ?? null });
+    fireEvent.drop(zone, { dataTransfer: { files: fileList, types: ["Files"] } });
+
+    expect(await within(dialog).findByText("first.json")).toBeVisible();
+    expect(within(dialog).queryByText("second.json")).not.toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Only the first file was kept. Import one file at a time."),
+    ).toBeVisible();
+  });
+
+  it("shows the upload in progress, ignores Escape and aborts on Cancel", async () => {
+    const upload = holdApiResponses("put", "/findings/import/:id/content");
+    const uploads: Array<Request> = [];
+    const listener = ({ request }: { request: Request }) => {
+      if (request.method === "PUT") uploads.push(request);
+    };
+    server.events.on("request:start", listener);
+    onTestFinished(() => server.events.removeListener("request:start", listener));
+    const { dialog, router, user } = await openFromImportsHeader();
+    await fillIn({ user, dialog });
+    await user.click(submitButton(dialog));
+
+    expect(await within(dialog).findByRole("button", { name: /Uploading…/ })).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(dialog).toBeVisible();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(uploads).toHaveLength(1);
+    expect(uploads[0].signal.aborted).toBe(true);
+    upload.release();
+    expect(router.state.location.pathname).toBe("/imports");
+  });
+
+  it("says the file is too large when registration answers 400, without uploading", async () => {
+    mockApiError("post", "/findings/import", 400, "Import source requires valid metadata");
+    const requests = recordApiRequests();
+    const { dialog, user } = await openFromImportsHeader();
+    await fillIn({ user, dialog });
+    await user.click(submitButton(dialog));
+
+    expect(
+      await within(dialog).findByText("This file is larger than the server's upload limit."),
+    ).toBeVisible();
+    expect(requests.filter((request) => request.startsWith("PUT"))).toEqual([]);
+  });
+
+  it("says a viewer may not import scans, without uploading", async () => {
+    const viewer = buildUser({ roleIds: [builtInRoleIds.viewer] });
+    db.users.insert(viewer);
+    db.session = buildAuthSession(viewer);
+    expectConsoleLog(apiErrorLog(403));
+    const requests = recordApiRequests();
+    const { dialog, user } = await openFromImportsHeader();
+    await fillIn({ user, dialog });
+    await user.click(submitButton(dialog));
+
+    expect(
+      await within(dialog).findByText("You don't have permission to import scans."),
+    ).toBeVisible();
+    expect(requests.filter((request) => request.startsWith("PUT"))).toEqual([]);
+  });
+
+  it("says a rejected upload wasn't imported, and a retry registers again", async () => {
+    mockApiError("put", "/findings/import/:id/content", 400, "Bad upload");
+    const requests = recordApiRequests();
+    const { dialog, router, user } = await openFromImportsHeader();
+    await fillIn({ user, dialog });
+    await user.click(submitButton(dialog));
+
+    expect(
+      await within(dialog).findByText("The file wasn't imported. You can try again."),
+    ).toBeVisible();
+    expect(db.ingestions.all().filter((ingestion) => ingestion.source === "trivy")).toHaveLength(
+      SEED_INGESTIONS.filter((ingestion) => ingestion.source === "trivy").length,
+    );
+
+    server.resetHandlers();
+    await user.click(submitButton(dialog));
+
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/imports\/[\w-]+$/));
+    expect(requests.filter((request) => request === REGISTER)).toHaveLength(2);
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "trivy-report.json" }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ["a 5xx", () => mockApiError("put", "/findings/import/:id/content", 503, "Unavailable")],
+    [
+      "a network error",
+      () => {
+        expectConsoleLog((args) => args.some((arg) => arg instanceof TypeError));
+        server.use(http.put("*/api/findings/import/:id/content", () => HttpResponse.error()));
+      },
+    ],
+  ])("warns that the outcome of %s is unknown and links to Imports", async (_, fail) => {
+    fail();
+    const { dialog, user } = await openFromImportsHeader();
+    await fillIn({ user, dialog });
+    await user.click(submitButton(dialog));
+
+    expect(
+      await within(dialog).findByText(/The upload may or may not have gone through/),
+    ).toBeVisible();
+    expect(within(dialog).getByRole("link", { name: "Imports" })).toHaveAttribute(
+      "href",
+      "/imports",
+    );
+    expect(submitButton(dialog)).toBeEnabled();
   });
 });
