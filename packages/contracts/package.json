@@ -42,6 +42,10 @@
       "types": "./dist/model/observation.d.ts",
       "import": "./dist/model/observation.js"
     },
+    "./model/ingestion": {
+      "types": "./dist/model/ingestion.d.ts",
+      "import": "./dist/model/ingestion.js"
+    },
     "./model/date": {
       "types": "./dist/model/date.d.ts",
       "import": "./dist/model/date.js"
