@@ -9,7 +9,7 @@
   "ignorePatterns": ["coverage", "dist", "node_modules", "src/**/*.gen.ts"],
   "settings": {
     "shadcn": {
-      "note": "Fix order and approved exceptions: apps/ui/AGENTS.md › Styling."
+      "note": "Fix order and approved exceptions: apps/ui/AGENTS.md \u203a Styling."
     }
   },
   "overrides": [
@@ -116,15 +116,31 @@
                 "allow": ["layout", "typography"],
                 "deny": ["font-*"]
               },
-              { "pattern": "^Skeleton$", "allow": ["layout", "shape"] },
-              { "pattern": "^(Input|Textarea)$", "allow": ["layout", "font-mono"] }
+              {
+                "pattern": "^Skeleton$",
+                "allow": ["layout", "shape"]
+              },
+              {
+                "pattern": "^(Input|Textarea)$",
+                "allow": ["layout", "font-mono"]
+              }
             ]
           }
         ],
         "shadcn/no-raw-colors": "error",
-        "shadcn/no-arbitrary-values": ["error", { "allow": ["layout"] }],
+        "shadcn/no-arbitrary-values": [
+          "error",
+          {
+            "allow": ["layout"]
+          }
+        ],
         "shadcn/no-inline-styles": "error",
-        "shadcn/no-unknown-classes": ["error", { "allow": ["toaster"] }],
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": ["toaster"]
+          }
+        ],
         "shadcn/require-static-classes": "error"
       }
     },
@@ -503,7 +519,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:roles|custom-fields|users|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:roles|custom-fields|users|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -544,7 +560,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:roles|custom-fields|users|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:roles|custom-fields|users|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -584,7 +600,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|custom-fields|users|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|custom-fields|users|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -625,7 +641,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|custom-fields|users|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|custom-fields|users|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -665,7 +681,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|users|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|users|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -710,7 +726,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|users|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|users|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -754,7 +770,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -802,7 +818,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|vulnerabilities|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|vulnerabilities|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -849,7 +865,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -896,7 +912,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|assets|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|assets|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -926,6 +942,99 @@
       }
     },
     {
+      "files": ["src/features/imports/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@/(?:main(?:\\.tsx)?|routeTree\\.gen(?:\\.ts)?)$",
+                "message": "Application entry points and generated routing must not be dependencies of features or shared layers."
+              },
+              {
+                "regex": "^@/features/imports(?:$|/index(?:\\.ts)?$)",
+                "message": "Use direct implementation paths inside your own feature."
+              },
+              {
+                "message": "Consume peer features through their public root only.",
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|findings|dashboard)/"
+              },
+              {
+                "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
+                "message": "Features must not depend on routing or integration wiring."
+              },
+              {
+                "regex": "(?:^@/test(?:/|$)|\\.(?:test|spec)(?:\\.|$))",
+                "message": "Production modules must not import test or story support."
+              },
+              {
+                "group": ["./*", "../*"],
+                "message": "Use the @/ alias for imports in manual UI source files."
+              },
+              {
+                "group": ["@/api", "@/api/**", "@/context", "@/context/**"],
+                "message": "Import domain functionality from its feature public interface."
+              },
+              {
+                "group": [
+                  "@/features/**",
+                  "!@/features/imports",
+                  "!@/features/users",
+                  "!@/features/imports/**",
+                  "!@/features/users/**"
+                ],
+                "message": "Import only explicitly approved peer features."
+              }
+            ]
+          }
+        ]
+      },
+      "excludeFiles": ["src/**/*.{test,spec}.{ts,tsx}", "src/test/**"]
+    },
+    {
+      "files": ["src/features/imports/**/*.{test,spec}.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "regex": "^@/features/imports(?:$|/index(?:\\.ts)?$)",
+                "message": "Use direct implementation paths inside your own feature."
+              },
+              {
+                "message": "Consume peer features through their public root only.",
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|findings|dashboard)/"
+              },
+              {
+                "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
+                "message": "Features must not depend on routing or integration wiring."
+              },
+              {
+                "group": ["./*", "../*"],
+                "message": "Use the @/ alias for imports in manual UI source files."
+              },
+              {
+                "group": ["@/api", "@/api/**", "@/context", "@/context/**"],
+                "message": "Import domain functionality from its feature public interface."
+              },
+              {
+                "group": [
+                  "@/features/**",
+                  "!@/features/imports",
+                  "!@/features/users",
+                  "!@/features/imports/**",
+                  "!@/features/users/**"
+                ],
+                "message": "Import only explicitly approved peer features."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["src/features/assets/**/*.{ts,tsx}"],
       "rules": {
         "no-restricted-imports": [
@@ -942,7 +1051,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -991,7 +1100,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|findings|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|findings|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -1039,7 +1148,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -1064,10 +1173,12 @@
                   "!@/features/assets",
                   "!@/features/users",
                   "!@/features/vulnerabilities",
+                  "!@/features/imports",
                   "!@/features/findings/**",
                   "!@/features/assets/**",
                   "!@/features/users/**",
-                  "!@/features/vulnerabilities/**"
+                  "!@/features/vulnerabilities/**",
+                  "!@/features/imports/**"
                 ],
                 "message": "Import only explicitly approved peer features."
               }
@@ -1090,7 +1201,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|dashboard)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|dashboard|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -1111,10 +1222,12 @@
                   "!@/features/assets",
                   "!@/features/users",
                   "!@/features/vulnerabilities",
+                  "!@/features/imports",
                   "!@/features/findings/**",
                   "!@/features/assets/**",
                   "!@/features/users/**",
-                  "!@/features/vulnerabilities/**"
+                  "!@/features/vulnerabilities/**",
+                  "!@/features/imports/**"
                 ],
                 "message": "Import only explicitly approved peer features."
               }
@@ -1140,7 +1253,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|findings)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|findings|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
@@ -1189,7 +1302,7 @@
               },
               {
                 "message": "Consume peer features through their public root only.",
-                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|findings)/"
+                "regex": "^@/features/(?:auth|roles|custom-fields|users|vulnerabilities|assets|findings|imports)/"
               },
               {
                 "regex": "^@/(?:routes|integrations|api|context)(?:/|$)",
