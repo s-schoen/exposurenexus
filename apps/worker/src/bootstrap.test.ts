@@ -88,6 +88,8 @@ function setup() {
     deleteByID: vi.fn(),
   };
   const ingestions = {
+    list: vi.fn(),
+    get: vi.fn(),
     submit: vi.fn(),
     fail: vi.fn(async () => ({ status: "failed" as const })),
     record: vi.fn(async () => ({

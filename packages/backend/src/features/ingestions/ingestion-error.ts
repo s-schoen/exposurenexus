@@ -1,6 +1,7 @@
 export type IngestionApplicationErrorCatalog = {
   "ingestion.not_found": { kind: "missing"; details: { ingestionId: string } };
   "ingestion.get_failed": { kind: "unexpected"; details: { ingestionId: string } };
+  "ingestion.list_failed": { kind: "unexpected" };
   "ingestion.fail_failed": { kind: "unexpected"; details: { ingestionId: string } };
   "ingestion.plan_invalid": { kind: "validation"; details: { ingestionId: string } };
   "ingestion.plan_stale": { kind: "conflict"; details: { ingestionId: string } };

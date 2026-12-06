@@ -29,6 +29,7 @@ import type {
   RegisterImportSource,
   SubmitImportSourceDataReply,
 } from "@exposurenexus/contracts/api";
+import type { Ingestion } from "@exposurenexus/contracts/model/ingestion";
 import type { Readable } from "node:stream";
 
 describe("backend exports", () => {
@@ -172,7 +173,7 @@ describe("backend exports", () => {
     }>();
   });
 
-  it("exports high-level ingestion submission, processing, recording, and failure", async () => {
+  it("exports high-level ingestion reads, submission, processing, recording, and failure", async () => {
     expect(Object.keys(await import("./features/ingestions/index.js"))).toEqual([
       "createIngestions",
     ]);
@@ -183,6 +184,8 @@ describe("backend exports", () => {
       ) => Ingestions
     >();
     expectTypeOf<Ingestions>().toEqualTypeOf<{
+      list(): Promise<Ingestion[]>;
+      get(ingestionId: string): Promise<Ingestion>;
       process(ingestionId: string): Promise<ProcessedIngestion>;
       fail(
         ingestionId: string,

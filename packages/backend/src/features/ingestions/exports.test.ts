@@ -13,6 +13,7 @@ import type {
   Ingestions,
   RecordedIngestion,
 } from "@exposurenexus/backend/ingestions";
+import type { Ingestion } from "@exposurenexus/contracts/model/ingestion";
 
 describe("ingestions exports", () => {
   it("exports only the high-level factory at the plural capability subpath", async () => {
@@ -30,6 +31,8 @@ describe("ingestions exports", () => {
       ) => Ingestions
     >();
     expectTypeOf<Ingestions>().toEqualTypeOf<{
+      list(): Promise<Ingestion[]>;
+      get(ingestionId: string): Promise<Ingestion>;
       process(ingestionId: string): Promise<{
         ingestion: {
           id: string;
@@ -84,6 +87,10 @@ describe("ingestions exports", () => {
     }>();
     expectTypeOf<ApplicationError<"ingestion.not_found">["kind"]>().toEqualTypeOf<"missing">();
     expectTypeOf<ApplicationError<"ingestion.not_found">["details"]>().toEqualTypeOf<{
+      ingestionId: string;
+    }>();
+    expectTypeOf<ApplicationError<"ingestion.list_failed">["kind"]>().toEqualTypeOf<"unexpected">();
+    expectTypeOf<ApplicationError<"ingestion.get_failed">["details"]>().toEqualTypeOf<{
       ingestionId: string;
     }>();
     expectTypeOf<ApplicationError<"ingestion.fail_failed">["kind"]>().toEqualTypeOf<"unexpected">();
