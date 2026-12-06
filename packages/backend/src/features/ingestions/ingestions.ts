@@ -7,8 +7,10 @@ import { getRuntimeDatabase, getRuntimeLogger, type BackendRuntime } from "../..
 import { ingestionPlanSchema, type IngestionPlan } from "./ingestion-plan.js";
 import { recordIngestionPlan, type RecordedIngestion } from "./ingestion-record.js";
 
+import type { DatabaseExecutor } from "../../database/executor.js";
 import type { ImportSources, UploadImportSourceCommand } from "../import-sources/index.js";
 import type { IngestionStatus } from "./ingestion-table.js";
+import type { Ingestion } from "@exposurenexus/contracts/model/ingestion";
 
 export interface ProcessedIngestion {
   ingestion: {
@@ -23,6 +25,9 @@ export interface ProcessedIngestion {
 }
 
 export interface Ingestions {
+  /** Every ingestion, newest first, with the summary of its import source if one is linked. */
+  list(): Promise<Ingestion[]>;
+  get(ingestionId: string): Promise<Ingestion>;
   process(ingestionId: string): Promise<ProcessedIngestion>;
   fail(
     ingestionId: string,
@@ -52,7 +57,83 @@ export function createIngestions(
     });
   }
 
+  function selectIngestions(executor: DatabaseExecutor) {
+    // import_source.ingestionId is unique, so the left join yields at most one source per ingestion.
+    return executor
+      .selectFrom("ingestion")
+      .leftJoin("import_source", "import_source.ingestionId", "ingestion.id")
+      .select([
+        "ingestion.id",
+        "ingestion.source",
+        "ingestion.status",
+        "ingestion.failureCode",
+        "ingestion.createdAt",
+        "ingestion.createdBy",
+        "ingestion.processedAt",
+        "import_source.id as importSourceId",
+        "import_source.originalFilename as importSourceOriginalFilename",
+        "import_source.sizeBytes as importSourceSizeBytes",
+        "import_source.mimeType as importSourceMimeType",
+      ]);
+  }
+
+  type IngestionRow = Awaited<ReturnType<ReturnType<typeof selectIngestions>["execute"]>>[number];
+
+  function toIngestion({
+    importSourceId,
+    importSourceOriginalFilename,
+    importSourceSizeBytes,
+    importSourceMimeType,
+    ...ingestion
+  }: IngestionRow): Ingestion {
+    return {
+      ...ingestion,
+      importSource:
+        importSourceId === null
+          ? null
+          : {
+              id: importSourceId,
+              originalFilename: importSourceOriginalFilename!,
+              sizeBytes: importSourceSizeBytes!,
+              mimeType: importSourceMimeType,
+            },
+    };
+  }
+
   return {
+    async list() {
+      let rows: IngestionRow[];
+      try {
+        rows = await selectIngestions(database)
+          .orderBy("ingestion.createdAt", "desc")
+          .orderBy("ingestion.id", "asc")
+          .execute();
+      } catch {
+        throw new ApplicationError({
+          code: "ingestion.list_failed",
+          kind: "unexpected",
+          message: "Ingestions could not be listed",
+        });
+      }
+      return rows.map(toIngestion);
+    },
+    async get(ingestionId) {
+      let row: IngestionRow | undefined;
+      try {
+        row = await selectIngestions(database)
+          .where("ingestion.id", "=", ingestionId)
+          .executeTakeFirst();
+      } catch {
+        throw new ApplicationError({
+          code: "ingestion.get_failed",
+          kind: "unexpected",
+          message: "Ingestion could not be read",
+          details: { ingestionId },
+        });
+      }
+      if (!row) throw ingestionNotFound(ingestionId);
+      return toIngestion(row);
+    },
     async process(ingestionId) {
       let ingestion: ProcessedIngestion["ingestion"] | undefined;
       try {
