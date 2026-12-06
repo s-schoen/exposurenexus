@@ -17,6 +17,7 @@ import type {
   createIngestions,
   IngestionPlan,
   Ingestions,
+  PipelineCounts,
   ProcessedIngestion,
   RecordedIngestion,
 } from "@exposurenexus/backend/ingestions";
@@ -191,7 +192,11 @@ describe("backend exports", () => {
         ingestionId: string,
         failureCode: string,
       ): Promise<{ status: "failed" | "already_processed" }>;
-      record(ingestionId: string, plan: IngestionPlan): Promise<RecordedIngestion>;
+      record(
+        ingestionId: string,
+        plan: IngestionPlan,
+        counts: PipelineCounts,
+      ): Promise<RecordedIngestion>;
       submit(command: UploadImportSourceCommand): Promise<SubmitImportSourceDataReply>;
     }>();
   });

@@ -1128,7 +1128,22 @@ describe("db migration columns", () => {
       columns.rows
         .filter((column) => column.table_name === "ingestion")
         .map((column) => column.column_name),
-    ).toEqual(["id", "source", "createdAt", "createdBy", "status", "processedAt", "failureCode"]);
+    ).toEqual([
+      "id",
+      "source",
+      "createdAt",
+      "createdBy",
+      "status",
+      "processedAt",
+      "failureCode",
+      "skippedCount",
+      "observationCount",
+      "createdFindingCount",
+      "updatedFindingCount",
+      "reopenedFindingCount",
+      "unresolvedAssetCount",
+      "unresolvedFindingCount",
+    ]);
     expect(
       columns.rows.some((column) => column.table_name === "vulnerability_source_mapping"),
     ).toBe(false);
@@ -1232,6 +1247,62 @@ describe("db migration columns", () => {
       { status: "failed" as const, failureCode: "ingestion.parse_failed" },
     ]) {
       await expect(insert(inconsistent)).rejects.toThrow(/ingestion_processing_state_check/);
+    }
+  });
+
+  it("constrains ingestion counts to completed ingestions with consistent values", async () => {
+    const actor = await testDb.db
+      .insertInto("user_profile")
+      .values({
+        username: "ingestion-counts",
+        email: "ingestion-counts@example.test",
+        displayName: "Ingestion counts",
+        enabled: true,
+        passwordHash: "unused",
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const processedAt = new Date("2026-12-06T12:00:00.000Z");
+    const counts = {
+      skippedCount: 1,
+      observationCount: 5,
+      createdFindingCount: 2,
+      updatedFindingCount: 2,
+      reopenedFindingCount: 1,
+      unresolvedAssetCount: 3,
+      unresolvedFindingCount: 0,
+    };
+    const insert = (
+      state: Partial<typeof counts> & {
+        status?: "pending" | "completed" | "failed";
+        processedAt?: Date | null;
+        failureCode?: string | null;
+      },
+    ) =>
+      testDb.db
+        .insertInto("ingestion")
+        .values({ source: "trivy", createdBy: actor.id, createdAt: new Date(), ...state })
+        .returning(Object.keys(counts) as (keyof typeof counts)[])
+        .executeTakeFirstOrThrow();
+
+    await expect(insert({ status: "completed", processedAt, ...counts })).resolves.toEqual(counts);
+    await expect(insert({ status: "completed", processedAt })).resolves.toEqual(
+      Object.fromEntries(Object.keys(counts).map((column) => [column, null])),
+    );
+    await expect(
+      insert({ status: "completed", processedAt, ...counts, reopenedFindingCount: 2 }),
+    ).resolves.toMatchObject({ reopenedFindingCount: 2, updatedFindingCount: 2 });
+
+    for (const inconsistent of [
+      { ...counts },
+      { status: "failed" as const, processedAt, failureCode: "ingestion.parse_failed", ...counts },
+      { status: "completed" as const, processedAt, ...counts, skippedCount: null },
+      { status: "completed" as const, processedAt, ...counts, unresolvedFindingCount: null },
+      { status: "completed" as const, processedAt, ...counts, observationCount: -1 },
+      { status: "completed" as const, processedAt, ...counts, unresolvedAssetCount: -1 },
+      { status: "completed" as const, processedAt, ...counts, reopenedFindingCount: 3 },
+    ]) {
+      await expect(insert(inconsistent as typeof counts)).rejects.toThrow(/ingestion_counts_check/);
     }
   });
 

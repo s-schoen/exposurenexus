@@ -12,6 +12,7 @@ import type { FindingMatchResult } from "../classification/finding-matcher.js";
 import type {
   IngestionPlan,
   IngestionStatus,
+  PipelineCounts,
   ProcessedIngestion,
   RecordedIngestion,
 } from "@exposurenexus/backend/ingestions";
@@ -63,6 +64,7 @@ function setup(
   candidates: ObservationCandidate[],
   assets: Record<string, AssetMatchResult>,
   findings: Record<string, FindingMatchResult> = {},
+  skippedCount = 0,
 ) {
   const logger = recordingLogger({ jobId: "job" });
   const ingestions = {
@@ -72,14 +74,20 @@ function setup(
         status: "failed",
       }),
     ),
-    record: vi.fn(async (_id: string, _plan: IngestionPlan): Promise<RecordedIngestion> => ({
-      status: "recorded",
-      createdFindingIds: ["44444444-4444-4444-8444-444444444444"],
-      attachedObservations: 2,
-      reopenedFindingIds: [findingId],
-    })),
+    record: vi.fn(
+      async (
+        _id: string,
+        _plan: IngestionPlan,
+        _counts: PipelineCounts,
+      ): Promise<RecordedIngestion> => ({
+        status: "recorded",
+        createdFindingIds: ["44444444-4444-4444-8444-444444444444"],
+        attachedObservations: 2,
+        reopenedFindingIds: [findingId],
+      }),
+    ),
   };
-  const classifier = { normalize: vi.fn(async () => candidates) };
+  const classifier = { normalize: vi.fn(async () => ({ candidates, skippedCount })) };
   const assetMatcher = {
     match: vi.fn(async (candidate: ObservationCandidate) => assets[candidate.sourceRecord]),
   };
@@ -128,22 +136,28 @@ describe("ingestion pipeline", () => {
 
     expect(f.classifier.normalize).toHaveBeenCalledExactlyOnceWith("trivy", processed().data);
     expect(f.createAssetMatcher).toHaveBeenCalledOnce();
-    expect(f.ingestions.record).toHaveBeenCalledExactlyOnceWith(ingestionId, {
-      newFindings: [
-        {
-          assetId: assetA,
-          finding: expect.objectContaining({ title: "Detection r0" }),
-          observations: [expect.objectContaining({ title: "Detection r0", observedAt: createdAt })],
-        },
-      ],
-      attachments: [
-        {
-          findingId,
-          assetId: assetA,
-          observations: [expect.objectContaining({ title: "Detection r1" })],
-        },
-      ],
-    });
+    expect(f.ingestions.record).toHaveBeenCalledExactlyOnceWith(
+      ingestionId,
+      {
+        newFindings: [
+          {
+            assetId: assetA,
+            finding: expect.objectContaining({ title: "Detection r0" }),
+            observations: [
+              expect.objectContaining({ title: "Detection r0", observedAt: createdAt }),
+            ],
+          },
+        ],
+        attachments: [
+          {
+            findingId,
+            assetId: assetA,
+            observations: [expect.objectContaining({ title: "Detection r1" })],
+          },
+        ],
+      },
+      { skipped: 0, unresolvedAssets: 0, unresolvedFindings: 0 },
+    );
     expect(f.ingestions.fail).not.toHaveBeenCalled();
     expect(f.logger.entries).toEqual([
       {
@@ -152,6 +166,7 @@ describe("ingestion pipeline", () => {
           jobId: "job",
           ingestionId,
           candidates: 2,
+          skipped: 0,
           newFindings: 1,
           attachedObservations: 2,
           reopenedFindings: 1,
@@ -243,6 +258,7 @@ describe("ingestion pipeline", () => {
           explanation: "Two findings are equally plausible.",
         },
       },
+      3,
     );
 
     await f.run();
@@ -252,7 +268,8 @@ describe("ingestion pipeline", () => {
       [candidates[1], candidates[2]],
       expect.anything(),
     );
-    const plan = f.ingestions.record.mock.calls[0][1];
+    const [, plan, counts] = f.ingestions.record.mock.calls[0];
+    expect(counts).toEqual({ skipped: 3, unresolvedAssets: 2, unresolvedFindings: 1 });
     expect(plan.newFindings.map(({ finding }) => finding.title)).toEqual(["Detection r2"]);
     expect(plan.attachments).toEqual([]);
     const warnings = f.logger.entries.filter(({ level }) => level === "warn");
@@ -288,6 +305,7 @@ describe("ingestion pipeline", () => {
       level: "info",
       fields: expect.objectContaining({
         candidates: 4,
+        skipped: 3,
         unresolved: { asset: { no_match: 2 }, finding: { ambiguous: 1 } },
       }),
       message: "ingestion completed",
@@ -324,10 +342,23 @@ describe("ingestion pipeline", () => {
     await f.run();
 
     expect(f.findingMatcher.match).not.toHaveBeenCalled();
-    expect(f.ingestions.record).toHaveBeenCalledExactlyOnceWith(ingestionId, {
-      newFindings: [],
-      attachments: [],
-    });
+    expect(f.ingestions.record).toHaveBeenCalledExactlyOnceWith(
+      ingestionId,
+      { newFindings: [], attachments: [] },
+      { skipped: 0, unresolvedAssets: 0, unresolvedFindings: 0 },
+    );
+  });
+
+  it("records the skipped count when the classifier drops every candidate", async () => {
+    const f = setup([], {}, {}, 2);
+
+    await f.run();
+
+    expect(f.ingestions.record).toHaveBeenCalledExactlyOnceWith(
+      ingestionId,
+      { newFindings: [], attachments: [] },
+      { skipped: 2, unresolvedAssets: 0, unresolvedFindings: 0 },
+    );
   });
 
   it("acknowledges an ingestion another delivery recorded first", async () => {

@@ -84,3 +84,24 @@ export const ingestionPlanSchema = z.strictObject({
 });
 
 export type ValidIngestionPlan = z.output<typeof ingestionPlanSchema>;
+
+/**
+ * The counts only the pipeline knows; the backend derives the rest from what it writes.
+ * Kept apart from {@link IngestionPlan}, which says what to write.
+ */
+export interface PipelineCounts {
+  /** Candidates the classifier dropped because their identifiers failed validation. */
+  skipped: number;
+  /** Candidates asset matching left unresolved. */
+  unresolvedAssets: number;
+  /** Candidates finding matching left unresolved. */
+  unresolvedFindings: number;
+}
+
+const countSchema = z.int().min(0);
+
+export const pipelineCountsSchema = z.strictObject({
+  skipped: countSchema,
+  unresolvedAssets: countSchema,
+  unresolvedFindings: countSchema,
+});

@@ -221,33 +221,37 @@ describe("worker bootstrap", () => {
     expect(f.ingestions.process).toHaveBeenCalledExactlyOnceWith(event.data.ingestionId);
     expect(f.inventory.listAll).toHaveBeenCalledOnce();
     expect(f.findings.listIdentities).toHaveBeenCalledExactlyOnceWith(assetId);
-    expect(f.ingestions.record).toHaveBeenCalledExactlyOnceWith(event.data.ingestionId, {
-      newFindings: [
-        {
-          assetId,
-          finding: {
-            title: "Public Swagger API",
-            severity: "info",
-            weakness: { identifiers: { cwe: ["CWE-200"], nuclei: ["swagger-api"] } },
-            affectedResource: {
-              type: "webEndpoint",
-              scheme: "https",
-              host: "shop.example.com",
-              port: 443,
-              path: "/api-docs/swagger.yaml",
-              component: { kind: "endpoint" },
-            },
-          },
-          observations: [
-            expect.objectContaining({
+    expect(f.ingestions.record).toHaveBeenCalledExactlyOnceWith(
+      event.data.ingestionId,
+      {
+        newFindings: [
+          {
+            assetId,
+            finding: {
               title: "Public Swagger API",
-              observedAt: new Date("2026-10-01T10:00:00.000Z"),
-            }),
-          ],
-        },
-      ],
-      attachments: [],
-    });
+              severity: "info",
+              weakness: { identifiers: { cwe: ["CWE-200"], nuclei: ["swagger-api"] } },
+              affectedResource: {
+                type: "webEndpoint",
+                scheme: "https",
+                host: "shop.example.com",
+                port: 443,
+                path: "/api-docs/swagger.yaml",
+                component: { kind: "endpoint" },
+              },
+            },
+            observations: [
+              expect.objectContaining({
+                title: "Public Swagger API",
+                observedAt: new Date("2026-10-01T10:00:00.000Z"),
+              }),
+            ],
+          },
+        ],
+        attachments: [],
+      },
+      { skipped: 0, unresolvedAssets: 0, unresolvedFindings: 0 },
+    );
     expect(f.entries).toContainEqual({
       level: "info",
       fields: expect.objectContaining({

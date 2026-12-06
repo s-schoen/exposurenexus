@@ -16,6 +16,18 @@ const serialized = {
     sizeBytes: 42,
     mimeType: null,
   },
+  counts: null,
+};
+
+const counts = {
+  candidates: 6,
+  skipped: 1,
+  observations: 4,
+  createdFindings: 2,
+  updatedFindings: 1,
+  reopenedFindings: 1,
+  unresolvedAssets: 1,
+  unresolvedFindings: 1,
 };
 
 describe("ingestion schema", () => {
@@ -39,6 +51,22 @@ describe("ingestion schema", () => {
       processedAt: null,
       importSource: null,
     });
+  });
+
+  it("accepts the counts of a completed ingestion", () => {
+    const completed = { ...serialized, status: "completed", failureCode: null, counts };
+    expect(ingestionSchema.parse(completed)).toMatchObject({ counts });
+  });
+
+  it("rejects incomplete, negative or fractional counts", () => {
+    const { unresolvedFindings: _, ...incomplete } = counts;
+    for (const invalid of [
+      incomplete,
+      { ...counts, skipped: -1 },
+      { ...counts, observations: 1.5 },
+    ]) {
+      expect(ingestionSchema.safeParse({ ...serialized, counts: invalid }).success).toBe(false);
+    }
   });
 
   it("rejects unknown statuses and private storage fields", () => {

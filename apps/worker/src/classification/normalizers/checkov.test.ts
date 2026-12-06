@@ -59,7 +59,7 @@ describe("CheckovNormalizer Terraform fixture", () => {
     const direct = await normalizer.normalize(input, log as unknown as Logger);
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("checkov", normalizer);
-    const classified = await classifier.normalize("checkov", input);
+    const classified = (await classifier.normalize("checkov", input)).candidates;
     const { results, ...document } = raw;
 
     expect(results.passed_checks).toHaveLength(196);
@@ -172,7 +172,7 @@ describe("CheckovNormalizer other frameworks", () => {
       const log = logger();
       const classifier = new Classifier(log as unknown as Logger);
       classifier.registerNormalizer("checkov", normalizer);
-      const candidates = await classifier.normalize("checkov", bytes(raw));
+      const candidates = (await classifier.normalize("checkov", bytes(raw))).candidates;
       expect(candidates).toEqual((await normalize(raw)).candidates);
       expect(candidates).toHaveLength(3);
       for (const [index, result] of [record, other, record].entries()) {
@@ -247,10 +247,9 @@ describe("CheckovNormalizer other frameworks", () => {
         });
         const classifier = new Classifier(logger() as unknown as Logger);
         classifier.registerNormalizer("checkov", normalizer);
-        const candidates = await classifier.normalize(
-          "checkov",
-          bytes(report([record], { check_type })),
-        );
+        const candidates = (
+          await classifier.normalize("checkov", bytes(report([record], { check_type })))
+        ).candidates;
         expect(candidates).toHaveLength(1);
         expect(candidates[0].affectedResource).toEqual({
           type: "sourceCode",
@@ -315,10 +314,9 @@ describe("CheckovNormalizer other frameworks", () => {
         const log = logger();
         const classifier = new Classifier(log as unknown as Logger);
         classifier.registerNormalizer("checkov", normalizer);
-        const candidates = await classifier.normalize(
-          "checkov",
-          bytes(report([record], { check_type })),
-        );
+        const candidates = (
+          await classifier.normalize("checkov", bytes(report([record], { check_type })))
+        ).candidates;
         expect(candidates).toHaveLength(1);
         expect(candidates[0]).toMatchObject({
           title: "Reported title",
@@ -400,10 +398,9 @@ describe("CheckovNormalizer SAST and CDK reports", () => {
       const log = logger();
       const classifier = new Classifier(log as unknown as Logger);
       classifier.registerNormalizer("checkov", normalizer);
-      const candidates = await classifier.normalize(
-        "checkov",
-        bytes(report([record], { check_type })),
-      );
+      const candidates = (
+        await classifier.normalize("checkov", bytes(report([record], { check_type })))
+      ).candidates;
       expect(candidates).toEqual([
         {
           source: "checkov",
@@ -451,10 +448,12 @@ describe("CheckovNormalizer SAST and CDK reports", () => {
       const log = logger();
       const classifier = new Classifier(log as unknown as Logger);
       classifier.registerNormalizer("checkov", normalizer);
-      const candidates = await classifier.normalize(
-        "checkov",
-        bytes(report([record], { check_type: "sast_python" })),
-      );
+      const candidates = (
+        await classifier.normalize(
+          "checkov",
+          bytes(report([record], { check_type: "sast_python" })),
+        )
+      ).candidates;
       expect(candidates).toHaveLength(1);
       expect(candidates[0].weakness).toEqual({
         identifiers: { checkov: [record.check_id], ...(expected ? { cwe: expected } : {}) },
@@ -566,7 +565,7 @@ describe("CheckovNormalizer bundles and scan outcomes", () => {
     ]);
     const classifier = new Classifier(log as unknown as Logger);
     classifier.registerNormalizer("checkov", normalizer);
-    expect(await classifier.normalize("checkov", bytes(raw))).toEqual(
+    expect((await classifier.normalize("checkov", bytes(raw))).candidates).toEqual(
       expected.map((candidate) => ({
         ...candidate,
         weakness: weaknessSchema.parse(candidate.weakness),
@@ -922,7 +921,8 @@ describe("CheckovNormalizer optional mapping", () => {
         const log = logger();
         const classifier = new Classifier(log as unknown as Logger);
         classifier.registerNormalizer("checkov", normalizer);
-        const candidates = await classifier.normalize("checkov", bytes(report([record])));
+        const candidates = (await classifier.normalize("checkov", bytes(report([record]))))
+          .candidates;
         expect(candidates).toHaveLength(1);
         expect(candidates[0]).toMatchObject({
           title: field === "check_name" ? record.check_id : "Title",
@@ -1004,18 +1004,20 @@ describe("CheckovNormalizer optional mapping", () => {
         }));
       },
     });
-    const candidates = await classifier.normalize(
-      "checkov",
-      bytes(
-        report([
-          finding({
-            check_id: " CKV_CUSTOM_1 ",
-            bc_check_id: " BC_CUSTOM_1 ",
-            guideline: " https://example.test/rule ",
-          }),
-        ]),
-      ),
-    );
+    const candidates = (
+      await classifier.normalize(
+        "checkov",
+        bytes(
+          report([
+            finding({
+              check_id: " CKV_CUSTOM_1 ",
+              bc_check_id: " BC_CUSTOM_1 ",
+              guideline: " https://example.test/rule ",
+            }),
+          ]),
+        ),
+      )
+    ).candidates;
     expect(candidates).toHaveLength(1);
     expect(candidates[0].source).toBe("checkov");
     expect(candidates[0].weakness).toEqual(

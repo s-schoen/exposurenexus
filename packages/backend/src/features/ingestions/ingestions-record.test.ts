@@ -27,6 +27,7 @@ const unknownIngestionId = "00000000-0000-4000-8000-000000000001";
 const seededAt = new Date("2026-10-01T00:00:00.000Z");
 const ingestionCreatedAt = new Date("2026-10-08T12:00:00.000Z");
 const observedAt = new Date("2026-10-08T11:00:00.000Z");
+const noCounts = { skipped: 0, unresolvedAssets: 0, unresolvedFindings: 0 };
 
 function observation(overrides: Partial<PlannedObservation> = {}): PlannedObservation {
   return {
@@ -152,30 +153,37 @@ describe("ingestion recording", () => {
     const existingFindingId = await insertFinding(existingAssetId);
     const before = Date.now();
 
-    const result = await ingestions().record(ingestionId, {
-      newFindings: [
-        {
-          assetId: newAssetId,
-          finding: {
-            title: "Outdated openssl",
-            severity: VulnerabilitySeverity.High,
-            weakness: { identifiers: { cve: ["cve-2026-0001"] } },
-            affectedResource: { type: AffectedResourceType.Package, name: "openssl" },
+    const result = await ingestions().record(
+      ingestionId,
+      {
+        newFindings: [
+          {
+            assetId: newAssetId,
+            finding: {
+              title: "Outdated openssl",
+              severity: VulnerabilitySeverity.High,
+              weakness: { identifiers: { cve: ["cve-2026-0001"] } },
+              affectedResource: { type: AffectedResourceType.Package, name: "openssl" },
+            },
+            observations: [
+              observation(),
+              observation({
+                title: "Outdated openssl again",
+                severity: VulnerabilitySeverity.High,
+              }),
+            ],
           },
-          observations: [
-            observation(),
-            observation({ title: "Outdated openssl again", severity: VulnerabilitySeverity.High }),
-          ],
-        },
-      ],
-      attachments: [
-        {
-          findingId: existingFindingId,
-          assetId: existingAssetId,
-          observations: [observation({ title: "Seen again" })],
-        },
-      ],
-    });
+        ],
+        attachments: [
+          {
+            findingId: existingFindingId,
+            assetId: existingAssetId,
+            observations: [observation({ title: "Seen again" })],
+          },
+        ],
+      },
+      noCounts,
+    );
 
     expect(result).toEqual({
       status: "recorded",
@@ -257,10 +265,14 @@ describe("ingestion recording", () => {
       const previous = await findingByID(findingId);
 
       await expect(
-        ingestions().record(ingestionId, {
-          newFindings: [],
-          attachments: [{ findingId, assetId, observations: [observation()] }],
-        }),
+        ingestions().record(
+          ingestionId,
+          {
+            newFindings: [],
+            attachments: [{ findingId, assetId, observations: [observation()] }],
+          },
+          noCounts,
+        ),
       ).resolves.toEqual({
         status: "recorded",
         createdFindingIds: [],
@@ -291,10 +303,14 @@ describe("ingestion recording", () => {
     const previous = await findingByID(findingId);
 
     await expect(
-      ingestions().record(ingestionId, {
-        newFindings: [],
-        attachments: [{ findingId, assetId, observations: [observation()] }],
-      }),
+      ingestions().record(
+        ingestionId,
+        {
+          newFindings: [],
+          attachments: [{ findingId, assetId, observations: [observation()] }],
+        },
+        noCounts,
+      ),
     ).resolves.toMatchObject({ status: "recorded", reopenedFindingIds: [] });
 
     const current = await findingByID(findingId);
@@ -321,10 +337,10 @@ describe("ingestion recording", () => {
       ],
       attachments: [{ findingId, assetId, observations: [observation()] }],
     };
-    await ingestions().record(ingestionId, plan);
+    await ingestions().record(ingestionId, plan, noCounts);
     const before = await snapshot();
 
-    await expect(ingestions().record(ingestionId, plan)).resolves.toEqual({
+    await expect(ingestions().record(ingestionId, plan, noCounts)).resolves.toEqual({
       status: "already_processed",
     });
     expect(await snapshot()).toEqual(before);
@@ -340,8 +356,8 @@ describe("ingestion recording", () => {
     };
 
     const results = await Promise.all([
-      ingestions().record(ingestionId, plan),
-      ingestions().record(ingestionId, plan),
+      ingestions().record(ingestionId, plan, noCounts),
+      ingestions().record(ingestionId, plan, noCounts),
     ]);
 
     expect(results.map(({ status }) => status).sort()).toEqual(["already_processed", "recorded"]);
@@ -395,7 +411,7 @@ describe("ingestion recording", () => {
     await apply({ findingId, otherAssetId });
     const before = await snapshot();
 
-    await expect(ingestions().record(ingestionId, plan)).rejects.toMatchObject({
+    await expect(ingestions().record(ingestionId, plan, noCounts)).rejects.toMatchObject({
       code: "ingestion.plan_stale",
       kind: "conflict",
       details: { ingestionId },
@@ -411,13 +427,17 @@ describe("ingestion recording", () => {
     const before = await snapshot();
 
     await expect(
-      ingestions().record(ingestionId, {
-        newFindings: [],
-        attachments: [
-          { findingId, assetId, observations: [observation()] },
-          { findingId, assetId: otherAssetId, observations: [observation()] },
-        ],
-      }),
+      ingestions().record(
+        ingestionId,
+        {
+          newFindings: [],
+          attachments: [
+            { findingId, assetId, observations: [observation()] },
+            { findingId, assetId: otherAssetId, observations: [observation()] },
+          ],
+        },
+        noCounts,
+      ),
     ).rejects.toMatchObject({ code: "ingestion.plan_stale" });
     expect(await snapshot()).toEqual(before);
   });
@@ -426,7 +446,7 @@ describe("ingestion recording", () => {
     const ingestionId = await insertIngestion();
 
     await expect(
-      ingestions().record(ingestionId, { newFindings: [], attachments: [] }),
+      ingestions().record(ingestionId, { newFindings: [], attachments: [] }, noCounts),
     ).resolves.toEqual({
       status: "recorded",
       createdFindingIds: [],
@@ -461,21 +481,25 @@ describe("ingestion recording", () => {
     });
 
     const error = await ingestions(database)
-      .record(ingestionId, {
-        newFindings: [
-          {
-            assetId,
-            finding: {
-              title: "New",
-              severity: VulnerabilitySeverity.Low,
-              weakness: { identifiers: {} },
-              affectedResource: { type: AffectedResourceType.Unspecified },
+      .record(
+        ingestionId,
+        {
+          newFindings: [
+            {
+              assetId,
+              finding: {
+                title: "New",
+                severity: VulnerabilitySeverity.Low,
+                weakness: { identifiers: {} },
+                affectedResource: { type: AffectedResourceType.Unspecified },
+              },
+              observations: [observation()],
             },
-            observations: [observation()],
-          },
-        ],
-        attachments: [{ findingId, assetId, observations: [observation()] }],
-      })
+          ],
+          attachments: [{ findingId, assetId, observations: [observation()] }],
+        },
+        noCounts,
+      )
       .catch((error: unknown) => error);
 
     expect(inserts).toBe(2);
@@ -495,21 +519,122 @@ describe("ingestion recording", () => {
     const before = await snapshot();
 
     await expect(
-      ingestions().record(ingestionId, {
-        newFindings: [
-          {
-            assetId,
-            finding: {
-              title: "No observations",
-              severity: VulnerabilitySeverity.Low,
-              weakness: { identifiers: {} },
-              affectedResource: { type: AffectedResourceType.Unspecified },
+      ingestions().record(
+        ingestionId,
+        {
+          newFindings: [
+            {
+              assetId,
+              finding: {
+                title: "No observations",
+                severity: VulnerabilitySeverity.Low,
+                weakness: { identifiers: {} },
+                affectedResource: { type: AffectedResourceType.Unspecified },
+              },
+              observations: [],
             },
-            observations: [],
-          },
+          ],
+          attachments: [],
+        },
+        noCounts,
+      ),
+    ).rejects.toMatchObject({
+      code: "ingestion.plan_invalid",
+      kind: "validation",
+      details: { ingestionId },
+    });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("stores every count of a mixed plan in the same update that completes it", async () => {
+    const ingestionId = await insertIngestion();
+    const newAssetId = await insertAsset("counts-new.example.com");
+    const assetId = await insertAsset("counts.example.com");
+    const activeFindingId = await insertFinding(assetId);
+    const reopenedFindingId = await insertFinding(assetId, FindingStatus.Mitigated);
+    const newFinding = (title: string, observations: PlannedObservation[]) => ({
+      assetId: newAssetId,
+      finding: {
+        title,
+        severity: VulnerabilitySeverity.Low,
+        weakness: { identifiers: {} },
+        affectedResource: { type: AffectedResourceType.Unspecified },
+      },
+      observations,
+    });
+
+    await ingestions().record(
+      ingestionId,
+      {
+        newFindings: [
+          newFinding("First", [observation(), observation()]),
+          newFinding("Second", [observation()]),
         ],
-        attachments: [],
-      }),
+        attachments: [
+          { findingId: activeFindingId, assetId, observations: [observation(), observation()] },
+          { findingId: reopenedFindingId, assetId, observations: [observation()] },
+        ],
+      },
+      { skipped: 2, unresolvedAssets: 3, unresolvedFindings: 1 },
+    );
+
+    expect(
+      await testDb.db
+        .selectFrom("ingestion")
+        .select([
+          "status",
+          "skippedCount",
+          "observationCount",
+          "createdFindingCount",
+          "updatedFindingCount",
+          "reopenedFindingCount",
+          "unresolvedAssetCount",
+          "unresolvedFindingCount",
+        ])
+        .where("id", "=", ingestionId)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({
+      status: "completed",
+      skippedCount: 2,
+      observationCount: 6,
+      createdFindingCount: 2,
+      updatedFindingCount: 2,
+      reopenedFindingCount: 1,
+      unresolvedAssetCount: 3,
+      unresolvedFindingCount: 1,
+    });
+    const { counts } = await ingestions().get(ingestionId);
+    expect(counts).toEqual({
+      candidates: 10,
+      skipped: 2,
+      observations: 6,
+      createdFindings: 2,
+      updatedFindings: 2,
+      reopenedFindings: 1,
+      unresolvedAssets: 3,
+      unresolvedFindings: 1,
+    });
+    expect(counts!.candidates).toBe(
+      counts!.observations + counts!.unresolvedAssets + counts!.unresolvedFindings,
+    );
+    expect(counts!.reopenedFindings).toBeLessThanOrEqual(counts!.updatedFindings);
+  });
+
+  it.each([
+    { name: "a negative count", counts: { ...noCounts, skipped: -1 } },
+    { name: "a fractional count", counts: { ...noCounts, unresolvedAssets: 0.5 } },
+    { name: "a missing count", counts: { skipped: 0, unresolvedAssets: 0 } },
+    { name: "an unknown count", counts: { ...noCounts, observations: 1 } },
+  ])("rejects $name before writing", async ({ counts }) => {
+    const ingestionId = await insertIngestion();
+    const before = await snapshot();
+
+    await expect(
+      ingestions().record(
+        ingestionId,
+        { newFindings: [], attachments: [] },
+        counts as typeof noCounts,
+      ),
     ).rejects.toMatchObject({
       code: "ingestion.plan_invalid",
       kind: "validation",
@@ -520,7 +645,7 @@ describe("ingestion recording", () => {
 
   it("rejects an unknown ingestion", async () => {
     await expect(
-      ingestions().record(unknownIngestionId, { newFindings: [], attachments: [] }),
+      ingestions().record(unknownIngestionId, { newFindings: [], attachments: [] }, noCounts),
     ).rejects.toMatchObject({
       code: "ingestion.not_found",
       kind: "missing",

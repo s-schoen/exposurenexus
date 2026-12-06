@@ -11,6 +11,7 @@ import type {
   createIngestions,
   IngestionPlan,
   Ingestions,
+  PipelineCounts,
   RecordedIngestion,
 } from "@exposurenexus/backend/ingestions";
 import type { Ingestion } from "@exposurenexus/contracts/model/ingestion";
@@ -48,7 +49,11 @@ describe("ingestions exports", () => {
         ingestionId: string,
         failureCode: string,
       ): Promise<{ status: "failed" | "already_processed" }>;
-      record(ingestionId: string, plan: IngestionPlan): Promise<RecordedIngestion>;
+      record(
+        ingestionId: string,
+        plan: IngestionPlan,
+        counts: PipelineCounts,
+      ): Promise<RecordedIngestion>;
       submit(command: UploadImportSourceCommand): Promise<{
         importSourceId: string;
         ingestionId: string;
@@ -64,6 +69,11 @@ describe("ingestions exports", () => {
         }
       | { status: "already_processed" }
     >();
+    expectTypeOf<PipelineCounts>().toEqualTypeOf<{
+      skipped: number;
+      unresolvedAssets: number;
+      unresolvedFindings: number;
+    }>();
     for (const code of ["ingestion.plan_invalid", "ingestion.plan_stale"] as const) {
       expectTypeOf<ApplicationError<typeof code>["details"]>().toEqualTypeOf<{
         ingestionId: string;

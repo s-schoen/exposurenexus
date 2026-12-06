@@ -4,7 +4,12 @@ import { createJobService } from "@exposurenexus/jobs/service";
 
 import { ApplicationError, isApplicationError } from "../../application-error.js";
 import { getRuntimeDatabase, getRuntimeLogger, type BackendRuntime } from "../../runtime.js";
-import { ingestionPlanSchema, type IngestionPlan } from "./ingestion-plan.js";
+import {
+  ingestionPlanSchema,
+  pipelineCountsSchema,
+  type IngestionPlan,
+  type PipelineCounts,
+} from "./ingestion-plan.js";
 import { recordIngestionPlan, type RecordedIngestion } from "./ingestion-record.js";
 
 import type { DatabaseExecutor } from "../../database/executor.js";
@@ -33,7 +38,16 @@ export interface Ingestions {
     ingestionId: string,
     failureCode: string,
   ): Promise<{ status: "failed" | "already_processed" }>;
-  record(ingestionId: string, plan: IngestionPlan): Promise<RecordedIngestion>;
+  /**
+   * Writes the plan and completes the ingestion with its counts, all in one transaction.
+   *
+   * @throws `ingestion.plan_invalid` when the plan or the counts are invalid.
+   */
+  record(
+    ingestionId: string,
+    plan: IngestionPlan,
+    counts: PipelineCounts,
+  ): Promise<RecordedIngestion>;
   submit(command: UploadImportSourceCommand): Promise<{
     importSourceId: string;
     ingestionId: string;
@@ -70,6 +84,13 @@ export function createIngestions(
         "ingestion.createdAt",
         "ingestion.createdBy",
         "ingestion.processedAt",
+        "ingestion.skippedCount",
+        "ingestion.observationCount",
+        "ingestion.createdFindingCount",
+        "ingestion.updatedFindingCount",
+        "ingestion.reopenedFindingCount",
+        "ingestion.unresolvedAssetCount",
+        "ingestion.unresolvedFindingCount",
         "import_source.id as importSourceId",
         "import_source.originalFilename as importSourceOriginalFilename",
         "import_source.sizeBytes as importSourceSizeBytes",
@@ -84,10 +105,31 @@ export function createIngestions(
     importSourceOriginalFilename,
     importSourceSizeBytes,
     importSourceMimeType,
+    skippedCount,
+    observationCount,
+    createdFindingCount,
+    updatedFindingCount,
+    reopenedFindingCount,
+    unresolvedAssetCount,
+    unresolvedFindingCount,
     ...ingestion
   }: IngestionRow): Ingestion {
     return {
       ...ingestion,
+      // The counts are all null or all set; the CHECK constraint guarantees it.
+      counts:
+        skippedCount === null
+          ? null
+          : {
+              candidates: observationCount! + unresolvedAssetCount! + unresolvedFindingCount!,
+              skipped: skippedCount,
+              observations: observationCount!,
+              createdFindings: createdFindingCount!,
+              updatedFindings: updatedFindingCount!,
+              reopenedFindings: reopenedFindingCount!,
+              unresolvedAssets: unresolvedAssetCount!,
+              unresolvedFindings: unresolvedFindingCount!,
+            },
       importSource:
         importSourceId === null
           ? null
@@ -210,9 +252,10 @@ export function createIngestions(
         });
       }
     },
-    async record(ingestionId, input) {
+    async record(ingestionId, input, countsInput) {
       const plan = ingestionPlanSchema.safeParse(input);
-      if (!plan.success) {
+      const counts = pipelineCountsSchema.safeParse(countsInput);
+      if (!plan.success || !counts.success) {
         throw new ApplicationError({
           code: "ingestion.plan_invalid",
           kind: "validation",
@@ -224,7 +267,8 @@ export function createIngestions(
         return await database
           .transaction()
           .execute(
-            async (transaction) => await recordIngestionPlan(transaction, ingestionId, plan.data),
+            async (transaction) =>
+              await recordIngestionPlan(transaction, ingestionId, plan.data, counts.data),
           );
       } catch (error) {
         if (isApplicationError(error)) throw error;

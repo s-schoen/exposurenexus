@@ -211,7 +211,19 @@ describe("database migration preservation", () => {
         await migrateToLatest(database, pino({ enabled: false }));
 
         expect(await database.selectFrom("ingestion").selectAll().execute()).toEqual([
-          { ...ingestion, status: "pending", processedAt: null, failureCode: null },
+          {
+            ...ingestion,
+            status: "pending",
+            processedAt: null,
+            failureCode: null,
+            skippedCount: null,
+            observationCount: null,
+            createdFindingCount: null,
+            updatedFindingCount: null,
+            reopenedFindingCount: null,
+            unresolvedAssetCount: null,
+            unresolvedFindingCount: null,
+          },
         ]);
         expect(await database.selectFrom("finding").selectAll().execute()).toEqual([finding]);
         expect(await database.selectFrom("observation").selectAll().execute()).toEqual([
@@ -274,6 +286,7 @@ const expectedMigrationNames = [
   "20261008-scanner-observation-sources",
   "20261009-ingestion-processing-state",
   "20261206-import-read-built-in-roles",
+  "20261206-ingestion-counts",
 ];
 
 // Forward-only migration history prevents renaming this already-applied file set.

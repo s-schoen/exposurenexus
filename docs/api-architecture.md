@@ -219,7 +219,10 @@ with `id` as tiebreaker, without pagination or server-side filters. Both reply w
 `ingestionSchema` from `@exposurenexus/contracts/model/ingestion`: `status`,
 `failureCode`, `processedAt`, `source`, `createdAt`, `createdBy` (a user profile id) and
 `importSource`, a `{ id, originalFilename, sizeBytes, mimeType }` summary that is `null`
-for historical ingestions without a linked source. Storage location and retention stay
+for historical ingestions without a linked source, and `counts`: `{ candidates, skipped,
+observations, createdFindings, updatedFindings, reopenedFindings, unresolvedAssets,
+unresolvedFindings }` for an ingestion completed with stored counts, otherwise `null`.
+`candidates` is computed as `observations + unresolvedAssets + unresolvedFindings`. Storage location and retention stay
 private. An unknown id returns 404 (`ingestion.not_found`) and a malformed id returns 400.
 
 Upload middleware uses `IMPORT_SOURCE_UPLOAD_TIMEOUT_MS` (default `300000`) instead

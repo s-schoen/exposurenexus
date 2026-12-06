@@ -2456,10 +2456,9 @@ describe("NucleiNormalizer reference scan", () => {
     const classifier = new Classifier(createLogger() as unknown as Logger);
     classifier.registerNormalizer("nuclei", new NucleiNormalizer());
 
-    const candidates = await classifier.normalize(
-      "nuclei",
-      new TextEncoder().encode(juiceshopFixture),
-    );
+    const candidates = (
+      await classifier.normalize("nuclei", new TextEncoder().encode(juiceshopFixture))
+    ).candidates;
 
     expect(candidates).toHaveLength(19);
     expect(candidates[0]?.source).toBe("nuclei");

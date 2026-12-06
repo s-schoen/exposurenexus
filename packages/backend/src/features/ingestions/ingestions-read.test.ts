@@ -139,6 +139,7 @@ describe("ingestion reads", () => {
           sizeBytes: 1234,
           mimeType: null,
         },
+        counts: null,
       },
       {
         id: legacy,
@@ -149,6 +150,7 @@ describe("ingestion reads", () => {
         createdBy: actorId,
         processedAt: null,
         importSource: null,
+        counts: null,
       },
     ]);
   });
@@ -172,7 +174,42 @@ describe("ingestion reads", () => {
         sizeBytes: 1234,
         mimeType: "application/json",
       },
+      counts: null,
     });
+  });
+
+  it("maps stored counts and computes the candidates", async () => {
+    const { id } = await testDb.db
+      .insertInto("ingestion")
+      .values({
+        source: ScannerSource.Trivy,
+        createdBy: actorId,
+        createdAt: newer,
+        status: "completed",
+        processedAt,
+        skippedCount: 1,
+        observationCount: 7,
+        createdFindingCount: 3,
+        updatedFindingCount: 2,
+        reopenedFindingCount: 1,
+        unresolvedAssetCount: 4,
+        unresolvedFindingCount: 2,
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    const counts = {
+      candidates: 13,
+      skipped: 1,
+      observations: 7,
+      createdFindings: 3,
+      updatedFindings: 2,
+      reopenedFindings: 1,
+      unresolvedAssets: 4,
+      unresolvedFindings: 2,
+    };
+
+    expect(await ingestions().get(id)).toMatchObject({ counts });
+    expect(await ingestions().list()).toEqual([expect.objectContaining({ id, counts })]);
   });
 
   it("gets an ingestion without a linked import source", async () => {
