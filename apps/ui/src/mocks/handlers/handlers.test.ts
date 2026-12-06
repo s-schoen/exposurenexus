@@ -37,6 +37,7 @@ import {
   listFindingObservations,
   moveFindingObservation,
 } from "@/features/findings/api/findings.ts";
+import { getIngestionByID, listIngestions } from "@/features/imports/api/ingestions.ts";
 import {
   createRole,
   deleteRole,
@@ -54,6 +55,7 @@ import {
   SEED_ASSETS_WITH_CUSTOM_FIELDS,
   SEED_CUSTOM_FIELDS,
   SEED_FINDINGS,
+  SEED_INGESTIONS,
   SEED_OBSERVATIONS,
   SEED_ROLES,
   SEED_USERS,
@@ -61,6 +63,7 @@ import {
   buildAsset,
   buildAuthSession,
   buildFinding,
+  buildIngestion,
   buildRole,
 } from "@/mocks/fixtures/index.ts";
 import { db, mockApiError, seedScenario } from "@/test/msw.ts";
@@ -126,6 +129,18 @@ describe("resources", () => {
     expect(await listAssets({ filter: "WEB-01.example" })).toEqual([SEED_ASSETS[0]]);
     expect(await listAssets({ assetOwnerId: ["none"] })).toEqual([SEED_ASSETS[1]]);
     expect(await listAssetsWithCustomFields()).toEqual(SEED_ASSETS_WITH_CUSTOM_FIELDS);
+  });
+
+  it("lists ingestions newest first and reads one", async () => {
+    const newest = buildIngestion({ createdAt: new Date("2026-02-01T00:00:00.000Z") });
+    db.ingestions.insert(newest);
+
+    expect(await listIngestions()).toEqual([newest, ...SEED_INGESTIONS]);
+    expect(await getIngestionByID(SEED_INGESTIONS[2].id)).toEqual(SEED_INGESTIONS[2]);
+    await expect(getIngestionByID(buildIngestion().id)).rejects.toMatchObject({
+      statusCode: 404,
+      message: "Ingestion does not exist",
+    });
   });
 
   it("derives finding statistics and observation fields", async () => {

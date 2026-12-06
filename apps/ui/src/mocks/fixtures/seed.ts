@@ -10,7 +10,7 @@ import {
   AssetCustomFieldValueSource,
 } from "@exposurenexus/contracts/model/asset-custom-field";
 import { FindingStatus } from "@exposurenexus/contracts/model/finding";
-import { ObservationSource } from "@exposurenexus/contracts/model/observation";
+import { ObservationSource, ScannerSource } from "@exposurenexus/contracts/model/observation";
 import {
   BuiltInRoleName,
   PermissionResource,
@@ -28,6 +28,7 @@ import type { AuthSessionDataReply } from "@exposurenexus/contracts/api";
 import type { Asset, AssetWithCustomFields } from "@exposurenexus/contracts/model/asset";
 import type { AssetCustomFieldDefinition } from "@exposurenexus/contracts/model/asset-custom-field";
 import type { Finding } from "@exposurenexus/contracts/model/finding";
+import type { Ingestion } from "@exposurenexus/contracts/model/ingestion";
 import type { Observation } from "@exposurenexus/contracts/model/observation";
 import type { Role } from "@exposurenexus/contracts/model/rbac";
 import type { UserProfile } from "@exposurenexus/contracts/model/user";
@@ -414,6 +415,7 @@ export const SEED_VULNERABILITIES: Array<VulnerabilityCatalog> = [
 const [WEB_01, CONTAINER_01, API_WORKER] = SEED_ASSETS;
 const [ADMIN_ENDPOINT_CVE, , OUTDATED_DEPENDENCY_CWE] = SEED_VULNERABILITIES;
 
+const NUCLEI_INGESTION_ID = "9ebad20b-2842-4738-99e5-67df7fcfc079";
 const ADMIN_ENDPOINT_FINDING_ID = "023eb4f0-a658-44fe-a062-af7dd55a4bc2";
 const OUTDATED_DEPENDENCY_FINDING_ID = "f9f09fad-104d-4d1a-8d0e-d991138c2cb7";
 
@@ -461,7 +463,7 @@ export const SEED_OBSERVATIONS: Array<Observation> = [
     },
     fingerprints: { nuclei: ["exposed-admin-panel"] },
     source: ObservationSource.Nuclei,
-    ingestionId: "9ebad20b-2842-4738-99e5-67df7fcfc079",
+    ingestionId: NUCLEI_INGESTION_ID,
     observedAt: new Date("2026-01-08T12:30:00.000Z"),
     createdAt: new Date("2026-01-08T12:30:00.000Z"),
     updatedAt: new Date("2026-01-08T12:30:00.000Z"),
@@ -592,5 +594,106 @@ export const SEED_FINDINGS: Array<Finding> = [
     updatedAt: new Date("2026-01-09T08:00:00.000Z"),
     createdBy: SEED_USERS[0].id,
     updatedBy: SEED_USERS[0].id,
+  },
+];
+
+/**
+ * Newest first, as the API lists them: a pending import stuck for longer than ten minutes, a
+ * failed one, a completed one with unresolved and skipped candidates, the Nuclei import behind
+ * the seeded scanner observation, and a legacy one without an import source or counts.
+ */
+export const SEED_INGESTIONS: Array<Ingestion> = [
+  {
+    id: "4c0f5d0e-6b0a-4f61-9a43-1f2d9f4c7a10",
+    source: ScannerSource.Trivy,
+    status: "pending",
+    failureCode: null,
+    createdAt: new Date("2026-01-12T08:15:00.000Z"),
+    createdBy: SEED_USERS[1].id,
+    processedAt: null,
+    importSource: {
+      id: "d2b8e8a1-3c55-4a7e-8f0e-5b6a1c9d2e01",
+      originalFilename: "trivy-api-worker.json",
+      sizeBytes: 184_320,
+      mimeType: "application/json",
+    },
+    counts: null,
+  },
+  {
+    id: "7e1c2a9b-5d34-4c8e-b6f1-2a9d8e7c6b20",
+    source: ScannerSource.Semgrep,
+    status: "failed",
+    failureCode: "ingestion.parse_failed",
+    createdAt: new Date("2026-01-11T16:40:00.000Z"),
+    createdBy: SEED_USERS[0].id,
+    processedAt: new Date("2026-01-11T16:40:04.000Z"),
+    importSource: {
+      id: "a6f3c1d9-8b72-4e15-9c0a-7d4e2b1f3c02",
+      originalFilename: "semgrep-results.txt",
+      sizeBytes: 912,
+      mimeType: "text/plain",
+    },
+    counts: null,
+  },
+  {
+    id: "2f8a6d4c-1b3e-4a5f-8c7d-9e0b1a2c3d30",
+    source: ScannerSource.Kics,
+    status: "completed",
+    failureCode: null,
+    createdAt: new Date("2026-01-10T10:05:00.000Z"),
+    createdBy: SEED_USERS[0].id,
+    processedAt: new Date("2026-01-10T10:05:12.000Z"),
+    importSource: {
+      id: "e4a1b7c3-2d9f-4b68-a5e0-1c3f8d6b9a03",
+      originalFilename: "kics-terraform.json",
+      sizeBytes: 48_640,
+      mimeType: "application/json",
+    },
+    counts: {
+      candidates: 42,
+      skipped: 3,
+      observations: 30,
+      createdFindings: 10,
+      updatedFindings: 6,
+      reopenedFindings: 2,
+      unresolvedAssets: 8,
+      unresolvedFindings: 4,
+    },
+  },
+  {
+    id: NUCLEI_INGESTION_ID,
+    source: ScannerSource.Nuclei,
+    status: "completed",
+    failureCode: null,
+    createdAt: new Date("2026-01-08T12:30:00.000Z"),
+    createdBy: SEED_USERS[0].id,
+    processedAt: new Date("2026-01-08T12:30:03.000Z"),
+    importSource: {
+      id: "5b9d2f7e-4c1a-4e83-b6d0-3f2a8c1e7d04",
+      originalFilename: "nuclei-web-01.jsonl",
+      sizeBytes: 6_210,
+      mimeType: null,
+    },
+    counts: {
+      candidates: 1,
+      skipped: 0,
+      observations: 1,
+      createdFindings: 0,
+      updatedFindings: 1,
+      reopenedFindings: 0,
+      unresolvedAssets: 0,
+      unresolvedFindings: 0,
+    },
+  },
+  {
+    id: "0a7b3e5d-9c2f-4d16-8e4b-6f1a2d3c4e50",
+    source: "legacy-tool",
+    status: "completed",
+    failureCode: null,
+    createdAt: new Date("2025-11-20T09:00:00.000Z"),
+    createdBy: SEED_USERS[0].id,
+    processedAt: new Date("2025-11-20T09:01:00.000Z"),
+    importSource: null,
+    counts: null,
   },
 ];

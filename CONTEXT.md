@@ -609,3 +609,5 @@ high exposure, affected assets, and mitigation rate.
   state.
 - Say **role assignment** for linking a user to a role and **permission
   assignment** for linking a role to permissions.
+- Say **import** in UI copy for an ingestion; say **ingestion** in code, API and
+  docs.

@@ -64,6 +64,7 @@ import {
   createFindingObservationsQueryOptions,
   createListFindingsQueryOptions,
 } from "@/features/findings/queries/findings.ts";
+import { formatObservationSource } from "@/features/imports";
 import {
   SEVERITY_ORDER,
   SeverityIcon,
@@ -77,7 +78,6 @@ import type { Finding } from "@exposurenexus/contracts/model/finding";
 import type {
   ManualObservationInput,
   Observation,
-  ObservationSource,
 } from "@exposurenexus/contracts/model/observation";
 import type { VulnerabilitySeverity } from "@exposurenexus/contracts/model/vulnerability";
 
@@ -109,17 +109,6 @@ function isAffectedResourceType(value: string): value is AffectedResourceType {
 function isWebEndpointComponentKind(value: string): value is WebEndpointComponentKind {
   return componentKinds.some((kind) => kind === value);
 }
-
-const observationSourceLabels: Record<ObservationSource, string> = {
-  manual: "Manual",
-  nuclei: "Nuclei",
-  zap: "ZAP",
-  semgrep: "Semgrep",
-  bearer: "Bearer",
-  checkov: "Checkov",
-  kics: "KICS",
-  trivy: "Trivy",
-};
 
 function formatResourceType(type: AffectedResourceType) {
   return type === AffectedResourceType.WebEndpoint
@@ -1105,7 +1094,7 @@ function ObservationItem({ observation }: { observation: Observation }) {
         <div className="flex min-h-6 items-center justify-between gap-2">
           <p className="min-w-0 truncate text-13">
             <span className="font-medium text-foreground">
-              {observationSourceLabels[observation.source]}
+              {formatObservationSource(observation.source)}
             </span>{" "}
             <span className="text-muted-foreground">reported</span>{" "}
             <time

@@ -111,6 +111,10 @@ AGPL-3.0: re-declare single values under our token names, never copy their files
   dashboard charts. Severity follows `SEVERITY_ORDER` (most severe first), finding status `STATUS_ORDER`, and role
   permissions `PERMISSION_RESOURCE_ORDER` / `PERMISSION_VERB_ORDER` (`features/roles/lib/role.ts`). Never list API keys
   in `Object.entries` order. A label/value pair, such as a select option, shows the label first.
+- **Imports:** `src/features/imports/` shows ingestions as "Imports" at `/imports` and `/imports/$id` (UI copy says
+  import, code says ingestion). It is read-only: no record actions, and the list, page and peek poll every 2 s while
+  an ingestion is pending. Scanner names read through `formatScannerSource` (`src/lib/scanner-source.ts`), which shows
+  unknown historical sources as they are.
 - **Building blocks:** lists use `src/components/data-list/` rows with property chips; detail pages use
   `src/components/properties-panel/` (`DetailLayout`, `DetailSection`, `PropertiesPanel`, `PropertySelect`); row clicks
   open `DetailPeek`; edit forms and the import form sit in `PageColumn`.

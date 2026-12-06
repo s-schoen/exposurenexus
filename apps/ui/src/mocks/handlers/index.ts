@@ -3,6 +3,7 @@ import { createAuthHandlers } from "@/mocks/handlers/auth.ts";
 import { createCustomFieldHandlers } from "@/mocks/handlers/custom-fields.ts";
 import { createFindingHandlers } from "@/mocks/handlers/findings.ts";
 import { createRoleHandlers, createUserHandlers } from "@/mocks/handlers/identity.ts";
+import { createIngestionHandlers } from "@/mocks/handlers/ingestions.ts";
 import { createVulnerabilityHandlers } from "@/mocks/handlers/vulnerabilities.ts";
 
 import type { MockDb } from "@/mocks/db.ts";
@@ -15,6 +16,7 @@ export function createHandlers(db: MockDb) {
     ...createAssetHandlers(db),
     ...createFindingHandlers(db),
     ...createVulnerabilityHandlers(db),
+    ...createIngestionHandlers(db),
     ...createUserHandlers(db),
     ...createRoleHandlers(db),
   ];

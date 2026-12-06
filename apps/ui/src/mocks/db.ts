@@ -11,6 +11,7 @@ import {
   SEED_AUTH_SESSION,
   SEED_CUSTOM_FIELDS,
   SEED_FINDINGS,
+  SEED_INGESTIONS,
   SEED_OBSERVATIONS,
   SEED_ROLES,
   SEED_USERS,
@@ -25,6 +26,7 @@ import type {
   AssetCustomFieldValueLiteral,
 } from "@exposurenexus/contracts/model/asset-custom-field";
 import type { Finding, FindingStatistics } from "@exposurenexus/contracts/model/finding";
+import type { Ingestion } from "@exposurenexus/contracts/model/ingestion";
 import type { Observation } from "@exposurenexus/contracts/model/observation";
 import type { Role } from "@exposurenexus/contracts/model/rbac";
 import type { UserProfile } from "@exposurenexus/contracts/model/user";
@@ -100,6 +102,7 @@ export interface MockDb {
   customFieldAssignments: Map<string, Map<string, AssetCustomFieldStoredValue | undefined>>;
   findings: Collection<FindingRecord>;
   observations: Collection<Observation>;
+  ingestions: Collection<Ingestion>;
   session: AuthSessionDataReply | null;
   reset: (scenario?: MockScenario) => void;
 }
@@ -114,6 +117,7 @@ export function createMockDb(scenario: MockScenario = "default"): MockDb {
     customFieldAssignments: new Map(),
     findings: new Collection(),
     observations: new Collection(),
+    ingestions: new Collection(),
     session: null,
     reset(nextScenario = "default") {
       for (const collection of [
@@ -124,6 +128,7 @@ export function createMockDb(scenario: MockScenario = "default"): MockDb {
         db.customFields,
         db.findings,
         db.observations,
+        db.ingestions,
       ]) {
         collection.clear();
       }
@@ -163,6 +168,7 @@ function seed(db: MockDb, scenario: MockScenario): void {
   }
   db.findings.insert(...structuredClone(SEED_FINDINGS).map(toFindingRecord));
   db.observations.insert(...structuredClone(SEED_OBSERVATIONS));
+  db.ingestions.insert(...structuredClone(SEED_INGESTIONS));
 }
 
 export function toFindingRecord(finding: Finding): FindingRecord {
