@@ -273,6 +273,7 @@ const expectedMigrationNames = [
   "20261007-observation-fingerprints",
   "20261008-scanner-observation-sources",
   "20261009-ingestion-processing-state",
+  "20261206-import-read-built-in-roles",
 ];
 
 // Forward-only migration history prevents renaming this already-applied file set.
