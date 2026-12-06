@@ -64,7 +64,7 @@ import {
   createFindingObservationsQueryOptions,
   createListFindingsQueryOptions,
 } from "@/features/findings/queries/findings.ts";
-import { formatObservationSource } from "@/features/imports";
+import { IngestionLink, formatObservationSource } from "@/features/imports";
 import {
   SEVERITY_ORDER,
   SeverityIcon,
@@ -1103,6 +1103,12 @@ function ObservationItem({ observation }: { observation: Observation }) {
             >
               · {formatDateTime(observation.observedAt)}
             </time>
+            {observation.ingestionId ? (
+              <>
+                <span className="text-xs text-subtle-foreground"> · </span>
+                <IngestionLink ingestionId={observation.ingestionId} />
+              </>
+            ) : null}
           </p>
           <RowActions>
             <ObservationMenu observation={observation} />
