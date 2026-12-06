@@ -8,6 +8,8 @@ const FIXTURE_KIND_CODES = {
   customField: "3",
   customFieldOption: "4",
   finding: "5",
+  importSource: "b",
+  ingestion: "c",
   observation: "6",
   role: "7",
   session: "8",

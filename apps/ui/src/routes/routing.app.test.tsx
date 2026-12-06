@@ -6,6 +6,7 @@ import {
   SEED_ASSETS,
   SEED_CUSTOM_FIELDS,
   SEED_FINDINGS,
+  SEED_INGESTIONS,
   SEED_USERS,
   SEED_VULNERABILITIES,
 } from "@/mocks/fixtures/index.ts";
@@ -28,6 +29,7 @@ describe("list routes", () => {
     ["/vulnerabilities", "Vulnerabilities", SEED_VULNERABILITIES[0].id, "Vulnerability details"],
     ["/settings/custom-fields", "Custom fields", SEED_CUSTOM_FIELDS[0].id, "Custom field details"],
     ["/settings/roles", "Roles", CUSTOM_AUDITOR_ROLE.id, "Role details"],
+    ["/imports", "Imports", SEED_INGESTIONS[0].id, "Import details"],
   ])("%s renders its page and opens ?selected= as a preview", async (path, title, id, preview) => {
     renderApp({ path: `${path}?selected=${id}` });
 
@@ -63,7 +65,7 @@ describe("authenticated shell", () => {
     const triage = await screen.findByRole("link", { name: /Triage/ });
 
     expect(screen.getByText("Exposure")).toBeVisible();
-    for (const label of ["Dashboard", "Findings", "Assets", "Vulnerabilities"]) {
+    for (const label of ["Dashboard", "Findings", "Assets", "Vulnerabilities", "Imports"]) {
       expect(screen.getByRole("link", { name: label })).toBeVisible();
     }
     // Seed: two active findings to triage.
@@ -73,7 +75,7 @@ describe("authenticated shell", () => {
       "/settings/users",
     );
     expect(screen.getByRole("button", { name: "New finding" })).toBeVisible();
-    expect(screen.queryByRole("link", { name: /Import/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Import findings/ })).not.toBeInTheDocument();
   });
 
   it("hides zero counts", async () => {
@@ -92,6 +94,8 @@ describe("authenticated shell", () => {
     [`/findings/${SEED_FINDINGS[0].id}`, "Findings"],
     ["/findings/import", "Findings"],
     [`/vulnerabilities/${SEED_VULNERABILITIES[0].id}`, "Vulnerabilities"],
+    ["/imports", "Imports"],
+    [`/imports/${SEED_INGESTIONS[0].id}`, "Imports"],
     [`/settings/users/${SEED_USERS[0].id}/edit`, "Users"],
     [`/settings/roles/${CUSTOM_AUDITOR_ROLE.id}`, "Roles"],
     [`/settings/custom-fields/${SEED_CUSTOM_FIELDS[0].id}/edit`, "Custom fields"],
@@ -217,6 +221,7 @@ describe("not found", () => {
     [`/findings/${MISSING_ID}`, "finding", "Findings", "/findings"],
     [`/vulnerabilities/${MISSING_ID}`, "vulnerability", "Vulnerabilities", "/vulnerabilities"],
     [`/vulnerabilities/${MISSING_ID}/edit`, "vulnerability", "Vulnerabilities", "/vulnerabilities"],
+    [`/imports/${MISSING_ID}`, "import", "Imports", "/imports"],
     [`/settings/users/${MISSING_ID}`, "user", "Users", "/settings/users"],
     [`/settings/roles/${MISSING_ID}/edit`, "role", "Roles", "/settings/roles"],
     [

@@ -5,6 +5,7 @@ import {
   assetCustomFieldDefinitionSchema,
 } from "@exposurenexus/contracts/model/asset-custom-field";
 import { findingSchema } from "@exposurenexus/contracts/model/finding";
+import { ingestionSchema } from "@exposurenexus/contracts/model/ingestion";
 import { ObservationSource, observationSchema } from "@exposurenexus/contracts/model/observation";
 import { roleSchema } from "@exposurenexus/contracts/model/rbac";
 import { userProfileSchema } from "@exposurenexus/contracts/model/user";
@@ -23,6 +24,7 @@ import {
   SEED_AUTH_SESSION,
   SEED_CUSTOM_FIELDS,
   SEED_FINDINGS,
+  SEED_INGESTIONS,
   SEED_OBSERVATIONS,
   SEED_ROLES,
   SEED_USERS,
@@ -35,6 +37,8 @@ import {
   buildCustomFieldDefinition,
   buildCustomFieldOption,
   buildFinding,
+  buildIngestion,
+  buildIngestionCounts,
   buildObservation,
   buildRole,
   buildUser,
@@ -85,6 +89,12 @@ describe("fixture builders", () => {
         }),
       ]),
     ).toEqual([]);
+    expect(
+      schemaIssues(ingestionSchema, [
+        buildIngestion(),
+        buildIngestion({ status: "completed", counts: buildIngestionCounts({ observations: 2 }) }),
+      ]),
+    ).toEqual([]);
   });
 
   it("number records per kind deterministically", () => {
@@ -116,6 +126,17 @@ describe("seed data", () => {
     expect(schemaIssues(assetCustomFieldDefinitionSchema, SEED_CUSTOM_FIELDS)).toEqual([]);
     expect(schemaIssues(findingSchema, SEED_FINDINGS)).toEqual([]);
     expect(schemaIssues(observationSchema, SEED_OBSERVATIONS)).toEqual([]);
+    expect(schemaIssues(ingestionSchema, SEED_INGESTIONS)).toEqual([]);
+  });
+
+  it("links every scanner observation to a seeded ingestion", () => {
+    const ingestionIds = new Set(SEED_INGESTIONS.map((ingestion) => ingestion.id));
+
+    for (const observation of SEED_OBSERVATIONS) {
+      if (observation.ingestionId) {
+        expect(ingestionIds).toContain(observation.ingestionId);
+      }
+    }
   });
 
   it("matches what the mock API derives from it", () => {

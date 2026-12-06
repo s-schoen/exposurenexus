@@ -7,7 +7,7 @@ import {
 } from "@exposurenexus/contracts/model/asset";
 import { AssetCustomFieldType } from "@exposurenexus/contracts/model/asset-custom-field";
 import { FindingStatus } from "@exposurenexus/contracts/model/finding";
-import { ObservationSource } from "@exposurenexus/contracts/model/observation";
+import { ObservationSource, ScannerSource } from "@exposurenexus/contracts/model/observation";
 import {
   VulnerabilitySeverity,
   VulnerabilityType,
@@ -31,6 +31,7 @@ import type {
   AssetCustomFieldOption,
 } from "@exposurenexus/contracts/model/asset-custom-field";
 import type { Finding } from "@exposurenexus/contracts/model/finding";
+import type { Ingestion, IngestionCounts } from "@exposurenexus/contracts/model/ingestion";
 import type { Observation } from "@exposurenexus/contracts/model/observation";
 import type { Role } from "@exposurenexus/contracts/model/rbac";
 import type { UserProfile } from "@exposurenexus/contracts/model/user";
@@ -213,4 +214,46 @@ export function buildObservation(overrides: Partial<Observation> = {}): Observat
     ...auditFields(),
     ...overrides,
   } as Observation;
+}
+
+/** Pending, with an import source named after its number. Completed ones also need `counts`. */
+export function buildIngestion(overrides: Partial<Ingestion> = {}): Ingestion {
+  const n = nextFixtureSequence("ingestion");
+  return {
+    id: fixtureId("ingestion", n),
+    source: ScannerSource.Trivy,
+    status: "pending",
+    failureCode: null,
+    createdAt: fixtureDate(0),
+    createdBy: DEFAULT_ACTOR_ID,
+    processedAt: null,
+    importSource: {
+      id: fixtureId("importSource", nextFixtureSequence("importSource")),
+      originalFilename: `scan-${n}.json`,
+      sizeBytes: 2048,
+      mimeType: "application/json",
+    },
+    counts: null,
+    ...overrides,
+  };
+}
+
+/** Counts that hold the API's invariant: `candidates = observations + unresolved`. */
+export function buildIngestionCounts(
+  overrides: Partial<Omit<IngestionCounts, "candidates">> = {},
+): IngestionCounts {
+  const counts = {
+    skipped: 0,
+    observations: 0,
+    createdFindings: 0,
+    updatedFindings: 0,
+    reopenedFindings: 0,
+    unresolvedAssets: 0,
+    unresolvedFindings: 0,
+    ...overrides,
+  };
+  return {
+    ...counts,
+    candidates: counts.observations + counts.unresolvedAssets + counts.unresolvedFindings,
+  };
 }

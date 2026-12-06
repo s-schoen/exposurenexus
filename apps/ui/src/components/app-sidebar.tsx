@@ -2,6 +2,7 @@ import { Link, useLocation } from "@tanstack/react-router";
 import {
   ArrowLeft,
   Bug,
+  FileUp,
   Inbox,
   KeyRound,
   LayoutGrid,
@@ -120,6 +121,7 @@ export function AppSidebar({ triageCount, onCreateFinding }: AppSidebarProps) {
       icon: Bug,
       activeMatch: /^\/vulnerabilities(?:\/.+)?$/,
     },
+    { title: "Imports", url: "/imports", icon: FileUp, activeMatch: /^\/imports(?:\/.+)?$/ },
   ];
 
   return (
