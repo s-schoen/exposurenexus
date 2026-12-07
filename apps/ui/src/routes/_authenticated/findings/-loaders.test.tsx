@@ -7,6 +7,7 @@ import { createListUsersQueryOptions } from "@/features/users";
 import { Route as DetailRoute } from "@/routes/_authenticated/findings/$id.tsx";
 import { Route as IndexRoute } from "@/routes/_authenticated/findings/index.tsx";
 import { Route as TriageRoute } from "@/routes/_authenticated/findings/triage.tsx";
+import { deferred } from "@/test/deferred.ts";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -17,16 +18,6 @@ type Loader = (args: {
   context: { queryClient: QueryClient };
   params: { id: string };
 }) => Promise<unknown>;
-
-function deferred() {
-  let resolve!: (value: unknown) => void;
-  let reject!: (reason: Error) => void;
-  const promise = new Promise((res, rej) => {
-    resolve = res;
-    reject = rej;
-  });
-  return { promise, resolve, reject };
-}
 
 const optionsLike = (options: object) => ({ ...options, queryFn: expect.any(Function) });
 
@@ -54,7 +45,7 @@ describe("finding critical-data loaders", () => {
     "starts exactly the %s query set in parallel and waits for all",
     async (_, route, options) => {
       const client = new QueryClient();
-      const requests = options.map(() => deferred());
+      const requests = options.map(() => deferred<unknown>());
       const ensure = vi.spyOn(client, "ensureQueryData");
       requests.forEach((request) => ensure.mockImplementationOnce(() => request.promise));
       const completed = vi.fn();
@@ -74,8 +65,8 @@ describe("finding critical-data loaders", () => {
 
   it("loads asset-1 only after the concrete finding resolves and waits for the asset", async () => {
     const client = new QueryClient();
-    const finding = deferred();
-    const asset = deferred();
+    const finding = deferred<unknown>();
+    const asset = deferred<unknown>();
     const ensure = vi
       .spyOn(client, "ensureQueryData")
       .mockImplementationOnce(() => finding.promise)

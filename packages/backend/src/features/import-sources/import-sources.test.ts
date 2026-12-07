@@ -9,19 +9,12 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { createTestDatabase } from "../../database/test/database.js";
 import { ApplicationError, createBackendRuntime } from "../../index.js";
+import { deferred } from "../../test/deferred.js";
 import { createImportSources, type ImportSourcesConfiguration } from "./index.js";
 
 import type { ObjectStorage } from "../../object-storage/index.js";
 
 const actorId = "72fb3d48-4f34-4ec4-b7cd-9f68f5f4d19f";
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((complete) => {
-    resolve = complete;
-  });
-  return { promise, resolve };
-}
 
 describe("import sources", () => {
   const testDb = createTestDatabase();

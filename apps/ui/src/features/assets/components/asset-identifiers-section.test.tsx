@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AssetIdentifiersSection } from "@/features/assets/components/asset-identifiers-section.tsx";
+import { deferred } from "@/test/deferred.ts";
 
 import type { AssetIdentifierRecord } from "@exposurenexus/contracts/model/asset";
 
@@ -27,15 +28,6 @@ const namespacedIpIdentifier: AssetIdentifierRecord = {
   namespace: "private-network",
   value: "192.0.2.10",
 };
-
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((resolvePromise) => {
-    resolve = resolvePromise;
-  });
-
-  return { promise, resolve };
-}
 
 afterEach(() => {
   confirmMock.mockReset();
