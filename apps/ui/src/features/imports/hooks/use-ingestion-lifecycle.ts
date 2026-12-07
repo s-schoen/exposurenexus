@@ -1,9 +1,15 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useMemo } from "react";
 
-import { registerImportSource, uploadImportSource } from "@/features/imports/api/import-sources.ts";
 import { describeImportScanFailure } from "@/features/imports/lib/import-scan.ts";
-import { createListIngestionsQueryOptions } from "@/features/imports/queries/ingestions.ts";
+import {
+  useRegisterImportSourceMutation,
+  useUploadImportSourceMutation,
+} from "@/features/imports/mutations/import-sources.ts";
+import {
+  createListIngestionsQueryOptions,
+  trackSubmittedIngestion,
+} from "@/features/imports/queries/ingestions.ts";
 
 import type { ImportScanError, ImportScanStep } from "@/features/imports/lib/import-scan.ts";
 import type { ScannerSource } from "@exposurenexus/contracts/model/observation";
@@ -29,10 +35,14 @@ export interface IngestionLifecycleActions {
 
 export function useIngestionLifecycle(): IngestionLifecycleActions {
   const queryClient = useQueryClient();
+  // Mutations, so that a 401 reaches the app's session-expiry handler.
+  const { mutateAsync: registerRequest } = useRegisterImportSourceMutation();
+  const { mutateAsync: uploadRequest } = useUploadImportSourceMutation();
 
   return useMemo(() => {
+    // Not awaited: the open Imports page refetches its list, and the dialog shouldn't wait for it.
     const invalidateIngestionList = () =>
-      queryClient.invalidateQueries({
+      void queryClient.invalidateQueries({
         queryKey: createListIngestionsQueryOptions().queryKey,
         exact: true,
       });
@@ -41,23 +51,24 @@ export function useIngestionLifecycle(): IngestionLifecycleActions {
       async importScan({ source, file }, signal) {
         let step: ImportScanStep = "register";
         try {
-          const { importSourceId } = await registerImportSource(
-            {
+          const { importSourceId } = await registerRequest({
+            payload: {
               source,
               originalFilename: file.name,
               sizeBytes: file.size,
               ...(file.type ? { mimeType: file.type } : {}),
             },
             signal,
-          );
+          });
           step = "upload";
-          const { ingestionId } = await uploadImportSource(importSourceId, file, signal);
-          await invalidateIngestionList();
+          const { ingestionId } = await uploadRequest({ importSourceId, file, signal });
+          trackSubmittedIngestion(queryClient, ingestionId);
+          invalidateIngestionList();
           return { status: "submitted", ingestionId };
         } catch (error) {
           if (signal.aborted) {
             // The server may have accepted the upload before the abort; the list shows it if so.
-            if (step === "upload") void invalidateIngestionList();
+            if (step === "upload") invalidateIngestionList();
             return { status: "cancelled" };
           }
           console.error(error);
@@ -65,5 +76,5 @@ export function useIngestionLifecycle(): IngestionLifecycleActions {
         }
       },
     };
-  }, [queryClient]);
+  }, [queryClient, registerRequest, uploadRequest]);
 }

@@ -8,6 +8,7 @@ import { describe, expect, it, onTestFinished } from "vitest";
 import { INGESTION_POLL_INTERVAL_MS } from "@/features/imports/queries/ingestions.ts";
 import { APIError } from "@/lib/api-client.ts";
 import {
+  SEED_FINDINGS,
   SEED_INGESTIONS,
   SEED_USERS,
   buildAuthSession,
@@ -24,6 +25,7 @@ import { renderApp } from "@/test/render-app.tsx";
 const [STUCK_TRIVY, FAILED_SEMGREP, COMPLETED_KICS, , LEGACY] = SEED_INGESTIONS;
 const STUCK_HINT = /Still waiting to be processed/;
 const POLL_TIMEOUT = { timeout: INGESTION_POLL_INTERVAL_MS * 2 + 1000 };
+const ROOT_CONTAINER = SEED_FINDINGS[2];
 
 function rows() {
   return within(screen.getByRole("list", { name: "Imports" })).getAllByRole("listitem");
@@ -42,6 +44,11 @@ function insertFreshPendingIngestion() {
   const ingestion = buildIngestion({ source: "zap", createdAt: new Date() });
   db.ingestions.insert(ingestion);
   return ingestion;
+}
+
+/** Waits long enough for a poll to have fetched again, if one were running. */
+function waitPastPollInterval() {
+  return new Promise((resolve) => setTimeout(resolve, INGESTION_POLL_INTERVAL_MS + 500));
 }
 
 function completeIngestion(id: string) {
@@ -119,8 +126,6 @@ describe("imports list", () => {
   });
 
   it("updates a pending row without a reload and stops polling once nothing is pending", async () => {
-    // The stuck seed import would keep the list polling.
-    db.ingestions.remove(STUCK_TRIVY.id);
     const pending = insertFreshPendingIngestion();
     renderApp({ path: "/imports" });
 
@@ -134,7 +139,19 @@ describe("imports list", () => {
       POLL_TIMEOUT,
     );
     const requests = recordApiRequests();
-    await new Promise((resolve) => setTimeout(resolve, INGESTION_POLL_INTERVAL_MS + 500));
+    await waitPastPollInterval();
+    expect(requests).not.toContain("GET /api/ingestions");
+  });
+
+  it("doesn't poll for an import that is already stuck", async () => {
+    renderApp({ path: "/imports" });
+
+    await screen.findByRole("list", { name: "Imports" });
+    expect(within(rowFor("trivy-api-worker.json")).getByTitle("Outcome")).toHaveTextContent(
+      "Processing…",
+    );
+    const requests = recordApiRequests();
+    await waitPastPollInterval();
     expect(requests).not.toContain("GET /api/ingestions");
   });
 
@@ -213,6 +230,15 @@ describe("import detail", () => {
     expect(await screen.findByText(STUCK_HINT)).toBeVisible();
   });
 
+  it("doesn't poll an import that is already stuck", async () => {
+    renderApp({ path: `/imports/${STUCK_TRIVY.id}` });
+
+    expect(await screen.findByText(STUCK_HINT)).toBeVisible();
+    const requests = recordApiRequests();
+    await waitPastPollInterval();
+    expect(requests).not.toContain(`GET /api/ingestions/${STUCK_TRIVY.id}`);
+  });
+
   it("updates a pending import to completed without a reload, without a stuck hint", async () => {
     const pending = insertFreshPendingIngestion();
     renderApp({ path: `/imports/${pending.id}` });
@@ -223,6 +249,24 @@ describe("import detail", () => {
 
     await waitFor(() => expect(count("New")).toHaveTextContent("4"), POLL_TIMEOUT);
     expect(screen.queryByText("Processing…")).not.toBeInTheDocument();
+  });
+
+  it("refreshes the cached findings once a pending import completes", async () => {
+    const pending = insertFreshPendingIngestion();
+    // The import will add this finding.
+    const added = db.findings.remove(ROOT_CONTAINER.id)!;
+    const { router, user } = renderApp({ path: "/findings" });
+    expect(await screen.findByRole("link", { name: SEED_FINDINGS[0].title })).toBeVisible();
+    expect(screen.queryByRole("link", { name: added.title })).not.toBeInTheDocument();
+
+    await router.navigate({ to: "/imports/$id", params: { id: pending.id } });
+    expect(await screen.findByText("Processing…")).toBeVisible();
+    db.findings.insert(added);
+    completeIngestion(pending.id);
+    await waitFor(() => expect(count("New")).toHaveTextContent("4"), POLL_TIMEOUT);
+
+    await user.click(screen.getByRole("link", { name: "Findings" }));
+    expect(await screen.findByRole("link", { name: added.title })).toBeVisible();
   });
 
   it("shows a missing import as not found", async () => {
@@ -394,6 +438,33 @@ describe("importing a scan", () => {
     expect(uploads[0].signal.aborted).toBe(true);
     upload.release();
     expect(router.state.location.pathname).toBe("/imports");
+  });
+
+  it("opens the new import without waiting for the Imports list to refresh", async () => {
+    const { dialog, router, user } = await openFromImportsHeader();
+    holdApiResponses("get", "/ingestions");
+    await fillIn({ user, dialog });
+    await user.click(submitButton(dialog));
+
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/imports\/[\w-]+$/));
+    expect(screen.queryByRole("dialog", { name: "Import scan" })).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "trivy-report.json" }),
+    ).toBeVisible();
+  });
+
+  it("sends the user to the login page when the session has expired", async () => {
+    // No pending import, so no poll reaches the expired session before the upload does.
+    db.ingestions.remove(STUCK_TRIVY.id);
+    const { dialog, router, user } = await openFromImportsHeader();
+    await fillIn({ user, dialog });
+    // The server forgets the session: registration, and every request after it, gets a 401.
+    db.session = null;
+    expectConsoleLog(apiErrorLog(401));
+    await user.click(submitButton(dialog));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe("/login"));
+    expect(router.state.location.search).toEqual({ redirect: "/imports" });
   });
 
   it("says the file is too large when registration answers 400, without uploading", async () => {
