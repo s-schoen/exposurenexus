@@ -9,6 +9,7 @@ import {
   createListFindingsQueryOptions,
   getFindingNavigationCounts,
 } from "@/features/findings/queries/findings.ts";
+import { INGESTION_INVALIDATION_TAG } from "@/features/imports";
 import { VULNERABILITY_INVALIDATION_TAG } from "@/features/vulnerabilities";
 import { DEFAULT_QUERY_STALE_TIME } from "@/lib/query-client.ts";
 
@@ -19,7 +20,9 @@ describe("finding queries", () => {
     expect(options.queryKey).toEqual(["findings"]);
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(DEFAULT_QUERY_STALE_TIME);
-    expect(options.meta).toEqual({ invalidationTags: [VULNERABILITY_INVALIDATION_TAG] });
+    expect(options.meta).toEqual({
+      invalidationTags: [VULNERABILITY_INVALIDATION_TAG, INGESTION_INVALIDATION_TAG],
+    });
   });
 
   it("creates finding detail and observation query options", () => {
@@ -34,7 +37,10 @@ describe("finding queries", () => {
     expect(createFindingByIDQueryOptions(findingId).placeholderData).toBeUndefined();
     expect(createFindingObservationsQueryOptions(findingId).placeholderData).toBeUndefined();
     expect(createFindingByIDQueryOptions(findingId).meta).toEqual({
-      invalidationTags: [VULNERABILITY_INVALIDATION_TAG],
+      invalidationTags: [VULNERABILITY_INVALIDATION_TAG, INGESTION_INVALIDATION_TAG],
+    });
+    expect(createFindingObservationsQueryOptions(findingId).meta).toEqual({
+      invalidationTags: [INGESTION_INVALIDATION_TAG],
     });
   });
 
@@ -44,6 +50,7 @@ describe("finding queries", () => {
     expect(options.queryKey).toEqual(["findings", "stats"]);
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(DEFAULT_QUERY_STALE_TIME);
+    expect(options.meta).toEqual({ invalidationTags: [INGESTION_INVALIDATION_TAG] });
   });
 
   it("derives zero navigation counts without finding statistics", () => {

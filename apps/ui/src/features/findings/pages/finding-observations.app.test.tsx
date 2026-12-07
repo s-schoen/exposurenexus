@@ -1,8 +1,9 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { formatShortDate } from "@/lib/format.ts";
 import { SEED_FINDINGS, SEED_INGESTIONS, SEED_OBSERVATIONS } from "@/mocks/fixtures/index.ts";
-import { db, mockApiError } from "@/test/msw.ts";
+import { db, mockApiError, recordApiRequests } from "@/test/msw.ts";
 import { renderApp } from "@/test/render-app.tsx";
 
 import type { UserEvent } from "@testing-library/user-event";
@@ -58,17 +59,15 @@ describe("finding observations", () => {
     expect(screen.queryByRole("link", { name: /Imported/ })).not.toBeInTheDocument();
   });
 
-  it("still links to the import, labelled plainly, when the import can't be read", async () => {
-    mockApiError("get", "/ingestions/:id", 403, "Forbidden");
-    const { queryClient } = renderApp({ path: `/findings/${ADMIN_ENDPOINT.id}` });
+  it("dates the import link from the observation, without reading the import", async () => {
+    const requests = recordApiRequests();
+    renderApp({ path: `/findings/${ADMIN_ENDPOINT.id}` });
 
-    await waitFor(() =>
-      expect(queryClient.getQueryState(["ingestions", SCANNER_INGESTION.id])?.status).toBe("error"),
-    );
-    expect(screen.getByRole("link", { name: "Imported" })).toHaveAttribute(
-      "href",
-      `/imports/${SCANNER_INGESTION.id}`,
-    );
+    const link = await screen.findByRole("link", {
+      name: `Imported ${formatShortDate(SCANNER_REPORT.createdAt)}`,
+    });
+    expect(link).toHaveAttribute("href", `/imports/${SCANNER_INGESTION.id}`);
+    expect(requests.filter((request) => request.startsWith("GET /api/ingestions"))).toEqual([]);
   });
 
   it("adds a manual observation", async () => {

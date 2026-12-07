@@ -5,6 +5,7 @@ export { ImportDetailPage } from "@/features/imports/pages/import-detail-page.ts
 export { ImportsPage } from "@/features/imports/pages/imports-page.tsx";
 export { validateIngestionTableSearch } from "@/features/imports/hooks/use-ingestion-table-search-state.ts";
 export {
+  INGESTION_INVALIDATION_TAG,
   createIngestionByIDQueryOptions,
   createListIngestionsQueryOptions,
 } from "@/features/imports/queries/ingestions.ts";
