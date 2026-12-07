@@ -5,8 +5,9 @@ The API accepts scans in two requests: register immutable metadata through
 `PUT /api/findings/import/:importSourceId/content`. The second request stores the
 input and durably submits an ingestion and outbox job without a third request.
 Acceptance is not processing: the worker later normalizes the stored input, matches
-it to assets and findings, and records the resulting observations and findings. The
-UI import page remains disabled.
+it to assets and findings, and records the resulting observations and findings.
+Clients follow the outcome through [`GET /api/ingestions`](#read-ingestions), and the
+UI wraps the whole flow in an [import dialog and imports pages](#import-in-the-ui).
 
 The shared backend also provides streamed creation, reading, metadata lookup, and
 explicit byte deletion while preserving provenance. These remain library operations,
@@ -61,8 +62,9 @@ Registration performs no object I/O and creates no ingestion, outbox row, or job
 The returned ID is a reference, not a bearer upload credential. Byte upload is
 restricted to this creator with current `import:write` permission, using the
 already registered metadata. There is no edit endpoint, idempotency key,
-registration deduplication, expiry, cleanup job, listing, status, or download
-endpoint. Repeated valid registrations create distinct sources. Neither
+registration deduplication, expiry, cleanup job, or import-source listing, status,
+or download endpoint; once submitted, the upload's ingestion is
+[readable](#read-ingestions). Repeated valid registrations create distinct sources. Neither
 `temporary` nor `keep` triggers automatic deletion, and callers cannot override
 the configured retention policy per registration.
 
@@ -128,8 +130,9 @@ response never triggers byte deletion, including an ambiguous database commit.
 Submission failure logs the safe source ID for diagnosis. Recovery requires a new
 registration and upload, not another PUT to the consumed ID; an ambiguous response
 may therefore lead to a separate, duplicate submission. No request deduplication,
-same-ID upload retry, resumable upload, expiry, automatic cleanup, or status
-endpoint is provided.
+same-ID upload retry, resumable upload, expiry, or automatic cleanup is provided.
+To tell whether an ambiguous upload went through, look for its ingestion in
+[`GET /api/ingestions`](#read-ingestions) before uploading again.
 
 ## Worker Processing
 
@@ -150,7 +153,106 @@ ingestion with `ingestion.parse_failed`. The worker logs `ingestion completed` w
 counts, never raw input or storage credentials. Job execution stays `pending`; the
 ingestion status is the domain record. A duplicate delivery finds the ingestion no
 longer `pending` and writes nothing. Nothing is deleted after processing, even for
-`temporary` input or after a failure. Ingestion accounting is not implemented.
+`temporary` input or after a failure.
+
+Pipeline stages:
+
+1. **Normalize.** The scanner source's normalizer turns the input into observation
+   candidates. Records that aren't findings, such as inventory entries, are left out
+   uncounted; candidates whose weakness, asset identifiers, or fingerprints fail
+   validation are **skipped**.
+2. **Asset matching** resolves each candidate to one existing asset or leaves it
+   unresolved. Imports never create assets.
+3. **Finding matching** pairs each matched candidate with an existing finding on that
+   asset, groups it into a new finding, or leaves it unresolved.
+4. **Record.** `Ingestions.record` writes the plan and completes the ingestion with
+   its counts in one transaction. An observation attached to an `inactive` or
+   `mitigated` finding reopens it as `active`. If an asset or finding changed after
+   matching, the plan is stale, nothing is written, and the delivery is retried.
+
+Unresolved candidates are logged at `warn` with their stage and reason and are not
+imported; there is no endpoint or UI to review them. A scan with no candidates, or
+only unresolved ones, still completes.
+
+## Read Ingestions
+
+`GET /api/ingestions` lists every ingestion, newest first, in the standard array
+envelope, without pagination or server-side filters. `GET /api/ingestions/:ingestionId`
+returns one, `404` (`ingestion.not_found`) for an unknown ID and `400` for a malformed
+one. Both need an authenticated session and `import:read`; they are reads, so no CSRF
+token is needed.
+
+```json
+{
+  "correlationId": "request-correlation-id",
+  "data": {
+    "id": "550e8400-e29b-41d4-a716-446655440001",
+    "source": "nuclei",
+    "status": "completed",
+    "failureCode": null,
+    "createdAt": "2026-12-06T10:00:00.000Z",
+    "createdBy": "550e8400-e29b-41d4-a716-446655440003",
+    "processedAt": "2026-12-06T10:00:02.000Z",
+    "importSource": {
+      "id": "550e8400-e29b-41d4-a716-446655440000",
+      "originalFilename": "scan.jsonl",
+      "sizeBytes": 1024,
+      "mimeType": "application/x-ndjson"
+    },
+    "counts": {
+      "candidates": 12,
+      "skipped": 1,
+      "observations": 10,
+      "createdFindings": 4,
+      "updatedFindings": 3,
+      "reopenedFindings": 1,
+      "unresolvedAssets": 2,
+      "unresolvedFindings": 0
+    }
+  }
+}
+```
+
+`status` is `pending` until the worker records an outcome: `completed`, or `failed`
+with a `failureCode` such as `ingestion.parse_failed`. `processedAt` is set with either
+outcome. `createdBy` is the uploader's user profile ID. `importSource` is a safe summary;
+bucket, key, and retention stay private, and it is `null` for historical ingestions
+without stored input.
+
+`counts` is set only for a completed ingestion and is `null` while pending, after a
+failure, and for ingestions completed before counts were stored:
+
+| Count                | Meaning                                                                       |
+| -------------------- | ----------------------------------------------------------------------------- |
+| `candidates`         | Candidates that reached matching: `observations` plus both unresolved counts  |
+| `skipped`            | Candidates the normalizer dropped because their identifiers failed validation |
+| `observations`       | Observations written, on new and existing findings                            |
+| `createdFindings`    | New findings opened                                                           |
+| `updatedFindings`    | Existing findings that received observations, including reopened ones         |
+| `reopenedFindings`   | `inactive` or `mitigated` findings reopened as `active`                       |
+| `unresolvedAssets`   | Candidates asset matching left unresolved                                     |
+| `unresolvedFindings` | Candidates finding matching left unresolved                                   |
+
+The built-in viewer, editor, and admin roles hold `import:read`, granted by the
+`20261206-import-read-built-in-roles` migration. Custom roles created before that
+migration don't hold it; an admin has to grant `import:read` to them by hand.
+Uploading needs `import:write`, which is separate.
+
+## Import In The UI
+
+**Import scan** on the findings page opens a dialog: pick the scanner, choose the
+file, and submit. The dialog sends the [registration](#register-a-scan-upload) and
+the [one-shot upload](#upload-and-submit); Cancel aborts an upload in flight. Once
+the upload is accepted, the UI opens the new import's page. If the response is lost,
+the dialog says the upload may or may not have gone through and links to the
+imports list, since importing the same file twice duplicates its results.
+
+The **Imports** page in the sidebar lists every ingestion with its file, scanner,
+outcome, size, and uploader. An import's page shows its status, failure, and counts.
+Both refresh on their own while an ingestion is pending. After ten minutes pending,
+the UI suggests checking the worker. Each imported observation on a finding links
+back to the import that created it. The imports pages read the API above, so they
+need `import:read`; the dialog needs `import:write`.
 
 ## Configuration And Usage
 
@@ -455,8 +557,9 @@ upload eligible again.
 These compensation rules concern transfer and source-finalization failures, not
 ingestion submission. After durable availability succeeds, later cancellation or
 submission failure preserves the input even if the submission commit outcome is
-uncertain. Inspect the safely logged source ID; there is no status endpoint or
-automatic reconciliation, and recovery requires a new registration and upload.
+uncertain. Inspect the safely logged source ID and look for an ingestion whose
+`importSource.id` matches it in [`GET /api/ingestions`](#read-ingestions); there is
+no automatic reconciliation, and recovery requires a new registration and upload.
 
 PostgreSQL and S3 do not share a transaction. Process crashes, ambiguous remote
 request outcomes, failed cleanup, and never-submitted sources can leave orphans;
@@ -506,11 +609,11 @@ can also mean deletion was recorded despite the error; lookup and retry are safe
 
 ## Verification
 
-The [deployment smoke check](deployment.md#ingestion-shell-smoke-check) exercises
+The [deployment smoke check](deployment.md#ingestion-smoke-check) exercises
 authenticated/CSRF-protected registration and upload through real storage, the API
-relay, broker, and worker. It correlates all three IDs and the full byte count in
-logs with read-only SQL showing an available source, pending execution, and no
-observations. It does not delete the submitted input. If dependencies are unavailable,
+relay, broker, and worker, against assets it seeds through the API. It polls
+`GET /api/ingestions/:id` until the ingestion completes and checks its counts. It
+does not delete the submitted input or the records it creates. If dependencies are unavailable,
 record the smoke check as not run, separately from unit-test results.
 
 PGlite-backed public-capability tests inject an in-memory `ObjectStorage` handle

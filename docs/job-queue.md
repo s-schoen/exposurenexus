@@ -18,7 +18,7 @@ Queue producers, consumers, relays, handlers, and delivery policy remain in
 apps and the jobs package. Backend capability callers do not gain repository
 or transaction access through this integration. The API hosts the producer and
 one outbox relay. The worker's complete production handler set activates consumption
-and calls the backend read-only ingestion shell. Empty handler sets still support
+and runs the [ingestion pipeline](../apps/worker/README.md). Empty handler sets still support
 connected-idle operation. The package examples below describe queue primitives,
 not an alternative production import path.
 
@@ -80,14 +80,16 @@ Publication state (`pending`, `published`, `failed`, or `abandoned`) describes
 delivery to RabbitMQ. Execution state (`pending`, `running`, `succeeded`, or
 `failed`) independently describes the worker's logical processing result. A
 publication failure is not an execution failure, and RabbitMQ redelivery is
-not a new publication attempt. The current ingestion shell deliberately does not
-write execution state: it remains `pending` even after a successful read or failure.
-Use correlated worker logs for execution observability, not these unused transitions.
+not a new publication attempt. The ingestion handler deliberately does not
+write execution state: it remains `pending` whether processing completes or fails.
+The ingestion's own status is the processing record; read it through
+[`GET /api/ingestions/:id`](import-sources.md#read-ingestions) and use correlated
+worker logs for detail, not these unused transitions.
 
 Deployments must supervise the API-owned producer and relay, guarantee the
 single-relay restriction, and separately operate the RabbitMQ topology described
-below. Ingestion submission uses this outbox and the worker fully reads stored
-input; parsing/persistence and dead-letter-queue reconciliation remain unimplemented.
+below. Ingestion submission uses this outbox and the worker processes the stored
+input; dead-letter-queue reconciliation remains unimplemented.
 
 ## Ingestion Handoff
 
@@ -121,22 +123,28 @@ it uses `JobService` with a transaction-bound jobs repository, not a producer.
 HTTP `202` returns `{ importSourceId, ingestionId, jobId }` in the API `data`
 envelope only after durable storage and transaction success. It does not promise
 broker publication, execution, or imported observations; relay publication
-failures retain the existing finite retry behavior. The production handler calls
-`Ingestions.process(ingestionId)`, which resolves the linked source with lifecycle
-and bucket checks and streams the complete input to discard without buffering or
-parsing. It returns `{ importSourceId, bytesRead }` only after EOF. The worker then
-logs `ingestion shell completed` with `jobId`, `ingestionId`, `importSourceId`, and
-`bytesRead`, allowing the consumer to acknowledge. Missing/unavailable input and
-read failures, including mid-stream errors, propagate to the existing broker retry
-and dead-letter path without classification or an application retry layer.
+failures retain the existing finite retry behavior. The production handler runs the
+[ingestion pipeline](../apps/worker/README.md). `Ingestions.process(ingestionId)`
+loads the ingestion and reads its linked source with lifecycle and bucket checks.
+The scanner source's normalizer turns the bytes into candidates, asset matching
+and finding matching decide where each one goes, and `Ingestions.record` writes the
+plan and completes the ingestion with its counts in one transaction. The worker logs
+`ingestion completed` with `jobId`, `ingestionId`, and the counts, and the consumer
+acknowledges. Input the scanner's normalizer cannot parse, such as malformed
+contents, fails the ingestion with `ingestion.parse_failed` and is acknowledged too.
+A scan with no candidates still completes.
+Missing/unavailable input, read failures, database and matcher errors, and a plan
+gone stale since matching propagate to the existing broker retry and dead-letter
+path without an application retry layer.
 
-The shell makes no worker-side database writes, claims, or deduplication; execution
-stays `pending` on start, success, and failure while relay publication updates
-continue independently. Duplicate deliveries safely reread and log again. Neither
-success nor failure changes source metadata, links, retention, or bytes; even
-`temporary` sources are not cleaned up. Accepted/read bytes are not imported
-observations, and zero-byte/malformed contents are not parsed or translated.
-The UI import page remains disabled.
+The ingestion's status makes processing idempotent: a duplicate delivery finds it
+no longer `pending`, logs `ingestion already processed`, and writes nothing. Job
+execution stays `pending` on start, success, and failure while relay publication
+updates continue independently. Processing never changes source metadata, links,
+retention, or bytes; even `temporary` sources are not cleaned up. Unresolved
+candidates are only logged and counted, and importing the same file twice creates
+two ingestions with duplicate observations. Users follow ingestions on the UI's
+imports page.
 
 Every claimed upload ID is permanently consumed, including after failure or
 cancellation; unused registrations never expire. A later submission failure or
@@ -152,8 +160,8 @@ endpoint, and account. The worker retains storage until accepted reads drain, th
 closes it; startup failure cleans it up too. Failed or hung drain preserves the
 existing bounded nonzero exit and unacknowledged redelivery behavior. Retained
 inputs and abandoned registrations accumulate until cleanup is implemented or
-explicitly performed. See the [stack smoke check](deployment.md#ingestion-shell-smoke-check)
-for log correlation and read-only SQL verification of pending execution.
+explicitly performed. See the [stack smoke check](deployment.md#ingestion-smoke-check)
+for an end-to-end import verified through the ingestion read API.
 
 ## Confirm-channel Producer
 
