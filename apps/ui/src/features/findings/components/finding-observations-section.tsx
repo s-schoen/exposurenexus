@@ -1106,7 +1106,10 @@ function ObservationItem({ observation }: { observation: Observation }) {
             {observation.ingestionId ? (
               <>
                 <span className="text-xs text-subtle-foreground"> · </span>
-                <IngestionLink ingestionId={observation.ingestionId} />
+                <IngestionLink
+                  ingestionId={observation.ingestionId}
+                  importedAt={observation.createdAt}
+                />
               </>
             ) : null}
           </p>

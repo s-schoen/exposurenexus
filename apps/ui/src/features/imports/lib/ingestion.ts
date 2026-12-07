@@ -29,6 +29,18 @@ export function getIngestionStuckAt(ingestion: Pick<Ingestion, "status" | "creat
     : null;
 }
 
+/**
+ * Whether the UI should poll a pending ingestion: until the stuck threshold. Past it the ingestion
+ * may never finish, for example when its job was dead-lettered, so polling stops.
+ */
+export function shouldPollIngestion(
+  ingestion: Pick<Ingestion, "status" | "createdAt">,
+  now = Date.now(),
+): boolean {
+  const stuckAt = getIngestionStuckAt(ingestion);
+  return stuckAt !== null && now <= stuckAt;
+}
+
 /** The import's original file name, or "<Scanner> import" for one without an import source. */
 export function formatIngestionTitle(ingestion: Pick<Ingestion, "source" | "importSource">) {
   return (

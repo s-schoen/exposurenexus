@@ -113,8 +113,10 @@ AGPL-3.0: re-declare single values under our token names, never copy their files
   in `Object.entries` order. A label/value pair, such as a select option, shows the label first.
 - **Imports:** `src/features/imports/` shows ingestions as "Imports" at `/imports` and `/imports/$id` (UI copy says
   import, code says ingestion). Imports have no record actions; new ones come from the import scan dialog (see Resource
-  Mutation Policy). The list, page and peek poll every 2 s while an ingestion is pending. Scanner names read through `formatScannerSource` (`src/lib/scanner-source.ts`), which shows
-  unknown historical sources as they are.
+  Mutation Policy). The list, page and peek poll every 2 s while an ingestion is pending, until it counts as stuck.
+  When a read shows an ingestion the client knew as unfinished completed, reads tagged `INGESTION_INVALIDATION_TAG`
+  (findings, observations, stats) refresh. Scanner names read through `formatScannerSource`
+  (`src/features/imports/lib/scanner-source.ts`), which shows unknown historical sources as they are.
 - **Building blocks:** lists use `src/components/data-list/` rows with property chips; detail pages use
   `src/components/properties-panel/` (`DetailLayout`, `DetailSection`, `PropertiesPanel`, `PropertySelect`); row clicks
   open `DetailPeek`; edit forms sit in `PageColumn`.

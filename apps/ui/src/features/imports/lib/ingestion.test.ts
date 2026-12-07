@@ -6,6 +6,7 @@ import {
   formatIngestionTitle,
   getIngestionStuckAt,
   INGESTION_STUCK_AFTER_MS,
+  shouldPollIngestion,
   summarizeIngestionOutcome,
 } from "@/features/imports/lib/ingestion.ts";
 import { buildIngestion, buildIngestionCounts } from "@/mocks/fixtures/index.ts";
@@ -92,6 +93,20 @@ describe("getIngestionStuckAt", () => {
     );
     expect(getIngestionStuckAt({ status: "completed", createdAt })).toBeNull();
     expect(getIngestionStuckAt({ status: "failed", createdAt })).toBeNull();
+  });
+});
+
+describe("shouldPollIngestion", () => {
+  it("polls a pending ingestion until it counts as stuck, and never a finished one", () => {
+    const createdAt = new Date("2026-01-01T00:00:00.000Z");
+    const stuckAt = createdAt.getTime() + INGESTION_STUCK_AFTER_MS;
+
+    expect(shouldPollIngestion({ status: "pending", createdAt }, stuckAt)).toBe(true);
+    expect(shouldPollIngestion({ status: "pending", createdAt }, stuckAt + 1)).toBe(false);
+    expect(shouldPollIngestion({ status: "completed", createdAt }, createdAt.getTime())).toBe(
+      false,
+    );
+    expect(shouldPollIngestion({ status: "failed", createdAt }, createdAt.getTime())).toBe(false);
   });
 });
 
