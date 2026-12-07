@@ -166,8 +166,7 @@ reads drain before closing it, and cleans it up on startup failure. Storage is
 not a general backend-runtime dependency. The worker buffers input for ingestion and
 never cleans it up; job execution stays `pending`. Retained input, including `temporary` sources, and abandoned registrations
 can accumulate.
-See [Import Sources](import-sources.md) for executable usage and the deliberate
-[ADR-0006 refinement](adr/0006-s3-backed-import-sources.md#reusable-storage-refinement).
+See [Import Sources](import-sources.md) for executable usage.
 
 ## Verification
 

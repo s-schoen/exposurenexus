@@ -1,7 +1,6 @@
 # API Architecture
 
-The API is an executable adapter over shared backend capabilities, as established
-by [ADR-0004](adr/0004-shared-backend-capabilities.md).
+The API is an executable adapter over shared backend capabilities.
 
 ## Ownership
 
@@ -118,9 +117,9 @@ audit handling stay at the assets level because both subfeatures use them. Share
 security-identifier canonicalization helpers stay private at package level. The
 existing canonicalizing `assetIdentifierSchema` and `weaknessSchema` are exposed
 through `/assets` and `/findings`, respectively, for worker candidate normalization.
-This is the narrow export-policy extension recorded in
-[ADR-0004](adr/0004-shared-backend-capabilities.md#candidate-normalization-refinement),
-not a public interface to the underlying helpers or other rule schemas.
+This narrow export lets the worker produce the same canonical values as backend
+mutations without a backend runtime or persistence access. It is not a public
+interface to the underlying helpers or other rule schemas.
 
 Reusable byte storage lives at `packages/backend/src/object-storage/`, outside
 the import-source feature. It owns SDK access, object I/O, exact-byte counting,
@@ -240,7 +239,7 @@ commit outcome is ambiguous; committed effects cannot be retracted by a lost res
 ## Application Errors
 
 Backend throws typed `ApplicationError`s from the package root. The API maps
-them according to [ADR-0001](adr/0001-service-application-errors.md):
+them as follows:
 `validation` → 400, `missing` → 404, `denied` → 403, `conflict` → 409,
 and `unexpected` → 500. Non-unexpected errors expose their message;
 unexpected errors expose only `internal server error`. Public reasons require
