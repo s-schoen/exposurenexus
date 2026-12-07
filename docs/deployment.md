@@ -130,8 +130,8 @@ there is no historical-bucket routing or automatic relocation.
 The maximum applies to declared upload size before reservation and again at upload,
 including an allowed zero-byte declaration. The retention policy is snapshotted
 into each new source, with no per-registration override or retroactive changes. Neither policy
-expires registrations or automatically deletes data. Worker shell success or
-failure never deletes input, including `temporary` input. Retained objects and
+expires registrations or automatically deletes data. Ingestion processing never
+deletes input, whether it completes or fails, including `temporary` input. Retained objects and
 abandoned registrations accumulate until cleanup is implemented or explicitly
 performed.
 
@@ -172,8 +172,9 @@ not storage references, credentials, or raw external errors.
 Recover with a new registration and upload, not by retrying the consumed ID or
 resetting its marker. A lost response can hide a committed submission; there is no
 request deduplication, so starting over may produce a separate, duplicate ingestion
-and job. There is no status endpoint, automatic retry of the upload, expiry, or
-automatic cleanup. Neither `temporary` retention nor a timeout guarantees orphan
+and job. Before starting over, check the UI's **Imports** page or
+[`GET /api/ingestions`](import-sources.md#read-ingestions) for an ingestion of the
+upload. There is no automatic retry of the upload, expiry, or automatic cleanup. Neither `temporary` retention nor a timeout guarantees orphan
 reclamation. See [Import Sources](import-sources.md#failures-and-retention) for
 diagnosis and explicit library cleanup safeguards; existing relay publication
 retry behavior is unchanged.
@@ -203,25 +204,31 @@ raw bytes once to `PUT /api/findings/import/:importSourceId/content`, retaining
 current `import:write` permission and CSRF protection. Its `202` response contains
 `{ importSourceId, ingestionId, jobId }` in `data` only after durable storage and one
 transaction creates the ingestion, source link, and outbox job. This is acceptance,
-not successful publication, execution, or imported observations. The worker now
-reads the full stored input without parsing it; shell completion is not imported
-observations either. Zero-byte and malformed contents are not parsed or validated
-as scans. The UI import page remains disabled.
+not successful publication, execution, or imported observations. The worker then
+runs the [ingestion pipeline](../apps/worker/README.md): it normalizes the input with
+the scanner's normalizer, matches candidates to existing assets and findings, and
+records the observations and new findings while completing the ingestion with its
+counts. Follow the outcome through [`GET /api/ingestions/:id`](import-sources.md#read-ingestions)
+or the UI's **Imports** page; **Import scan** on the findings page wraps both upload
+requests. The built-in viewer, editor, and admin roles can read ingestions; custom
+roles created before the `import:read` migration need it granted by hand.
 
 Confirm both init services exited zero and `app` is healthy. The complete real
 ingestion handler set activates worker consumption automatically, without an
 operator flag. It has no HTTP endpoint, healthcheck command, status file, or Compose
 healthcheck. Monitor startup `mode: "consuming"`, structured completion logs, and
 process exit status; a running process does not prove storage reads work.
-The handler calls `Ingestions.process(ingestionId)` and logs
-`ingestion shell completed` with `jobId`, `ingestionId`, `importSourceId`, and
-`bytesRead` only after EOF at the source's recorded `sizeBytes`. Lookup/read
-failures, including mid-stream errors and clean-EOF size mismatches
-(`import_source.read_failed`), use existing broker retries and dead-lettering. The
-worker makes no database writes: execution stays `pending` on success and failure, while
-API relay publication updates remain independent. Duplicate deliveries safely
-reread and log again without changing source metadata, links, retention, or bytes.
-There are no execution claims, deduplication, status endpoints, or cleanup.
+The worker logs `ingestion completed` with `jobId`, `ingestionId`, and counts once it
+has recorded the plan. Input the scanner's normalizer cannot parse fails the
+ingestion with `ingestion.parse_failed`. Lookup/read failures, including mid-stream
+errors and clean-EOF size mismatches (`import_source.read_failed`), database and
+matcher errors, and plans gone stale since matching use existing broker retries and
+dead-lettering. The worker writes observations, findings, and the ingestion outcome
+to PostgreSQL, but job execution stays `pending` on success and failure, while API
+relay publication updates remain independent. A duplicate delivery finds the
+ingestion no longer `pending` and writes nothing. Unresolved candidates are only
+logged and counted, importing the same file twice duplicates its observations, and
+there are no execution claims or input cleanup.
 
 Both applications use `restart: unless-stopped` for unexpected exits and a
 75-second stop grace period around the default 60-second application deadline.
@@ -235,42 +242,44 @@ Before deploying beyond local evaluation, edit `deployment/docker/docker-compose
 with the PostgreSQL service credentials. Set `APP_ORIGIN` to the browser-facing
 origin users will load in their browser.
 
-## Ingestion Shell Smoke Check
+## Ingestion Smoke Check
 
 Run this only against an already-running, operator-approved local evaluation stack
 using the build under test for both `app` and `worker` (see [local image builds](#image-tags)
 and [stop-before-start updates](#updates-scaling-and-shutdown)). Do not point it at
 an operator or production database without explicit approval. It creates a login
-session and one retained source, ingestion, and job through the API. The SQL is
-read-only and scoped to returned IDs; it never changes execution state, purges a
-queue, or deletes input. Only local cookie/response files are removed on exit.
+session, one asset, and one retained source, ingestion, and job through the API, and
+the import adds findings and observations to that asset. It never touches the
+database directly, purges a queue, or deletes input. Only local work files are
+removed on exit.
 
 Prerequisites: Bash, current curl, jq, the configured root `.env`, both init services
 successfully completed, a healthy API, and worker startup reporting `mode: "consuming"`.
-Use an existing account with `import:write` (the initial admin password is issued
-once in API logs). Do not disable auth or CSRF. The reference stack uses
-`http://localhost:3001` for both URL and Origin; keep `localhost` for curl's local
-Secure-cookie support. Elsewhere use HTTPS and the configured `APP_ORIGIN`. Never
-enable shell tracing or include passwords, cookies, or raw scan data in evidence.
+Use an existing account with `asset:write`, `import:write`, and `import:read`, such as
+an admin (the initial admin password is issued once in API logs). Do not disable auth
+or CSRF. The reference stack uses `http://localhost:3001` for both URL and Origin; keep
+`localhost` for curl's local Secure-cookie support. Elsewhere use HTTPS and the
+configured `APP_ORIGIN`. Never enable shell tracing or include passwords or cookies in
+evidence.
 
-Run from the repository root in Bash. The default input is the tracked `README.md`,
-deliberately not scanner JSONL, so this works on a fresh checkout and demonstrates
-that contents are not parsed. This sends one PUT only, with no upload retry:
+Run from the repository root in Bash. The script takes the first three detections of
+the tracked Nuclei fixture, points them at a hostname unique to this run, and seeds
+one asset with that hostname, so every detection resolves to it and no existing asset
+is affected. It sends one PUT only, with no upload retry:
 
 ```bash
 (
 set -euo pipefail
 set +x
-compose=(docker compose --env-file .env -f deployment/docker/docker-compose.yaml)
 api=http://localhost:3001
 origin=http://localhost:3001
-input=${INPUT:-README.md}
-bytes=$(wc -c < "$input")
+fixture=apps/worker/src/classification/normalizers/fixtures/juiceshop.nuclei.jsonl
+host="smoke-$(date +%s)-$RANDOM.example.test"
 work=$(mktemp -d)
-trap 'rm -f -- "$work/cookies" "$work/registration.json" "$work/submission.json"; rmdir -- "$work"; unset SMOKE_PASSWORD' EXIT
+trap 'rm -f -- "$work"/*; rmdir -- "$work"; unset SMOKE_PASSWORD' EXIT
 
 curl --fail --silent --show-error "$api/api/health" >/dev/null
-read -r -p 'Username with import:write: ' smoke_user
+read -r -p 'Username with asset:write, import:write and import:read: ' smoke_user
 read -r -s -p 'Password: ' SMOKE_PASSWORD
 printf '\n'
 export SMOKE_PASSWORD
@@ -283,87 +292,81 @@ unset SMOKE_PASSWORD
 csrf=$(awk '$6 == "__Host-exposurenexus-csrf" {print $7}' "$work/cookies")
 test -n "$csrf"
 
+# Seed the asset the scan will resolve to.
+test "$(jq -nc --arg host "$host" \
+  '{displayName: "Ingestion smoke check \($host)", type: "host",
+    identifiers: [{type: "dnsName", value: $host}]}' |
+  curl --fail-with-body --silent --show-error -b "$work/cookies" \
+    -H "Origin: $origin" -H "X-CSRF-Token: $csrf" \
+    -H 'Content-Type: application/json' --data-binary @- \
+    -o "$work/asset.json" -w '%{http_code}' "$api/api/assets")" = 201
+asset_id=$(jq -er '.data.id' "$work/asset.json")
+
+head -n 3 "$fixture" | jq -c --arg host "$host" \
+  '.host = $host | .url = "https://\($host)" | ."matched-at" = "https://\($host)/" |
+   .port = "443" | .scheme = "https" | del(.ip, .request, .response, ."curl-command")' \
+  > "$work/scan.jsonl"
+bytes=$(wc -c < "$work/scan.jsonl")
+
 test "$(jq -nc --argjson size "$bytes" \
-  '{source: "example-scanner", originalFilename: "shell-smoke.jsonl", sizeBytes: $size}' |
+  '{source: "nuclei", originalFilename: "ingestion-smoke.jsonl", sizeBytes: $size,
+    mimeType: "application/x-ndjson"}' |
   curl --fail-with-body --silent --show-error -b "$work/cookies" \
     -H "Origin: $origin" -H "X-CSRF-Token: $csrf" \
     -H 'Content-Type: application/json' --data-binary @- \
     -o "$work/registration.json" -w '%{http_code}' "$api/api/findings/import")" = 201
 source_id=$(jq -er '.data.importSourceId' "$work/registration.json")
-printf 'Registered importSourceId=%s, expected bytes=%s\n' "$source_id" "$bytes"
-
-# Registration must be incomplete, unlinked, and not yet attempted.
-test "$("${compose[@]}" exec -T postgres psql -XAtq \
-  -U exposurenexus -d exposurenexus -v ON_ERROR_STOP=1 \
-  -v source_id="$source_id" <<'SQL'
-BEGIN READ ONLY;
-SELECT count(*) = 1 FROM import_source
-WHERE id = :'source_id'::uuid AND state = 'incomplete'
-  AND "ingestionId" IS NULL AND "uploadStartedAt" IS NULL
-  AND "availableAt" IS NULL AND "deletedAt" IS NULL;
-ROLLBACK;
-SQL
-)" = t
 
 test "$(curl --fail-with-body --silent --show-error -b "$work/cookies" \
   -X PUT -H "Origin: $origin" -H "X-CSRF-Token: $csrf" \
-  -H 'Content-Type: application/octet-stream' --data-binary "@$input" \
+  -H 'Content-Type: application/octet-stream' --data-binary "@$work/scan.jsonl" \
   -o "$work/submission.json" -w '%{http_code}' \
   "$api/api/findings/import/$source_id/content")" = 202
 test "$(jq -er '.data.importSourceId' "$work/submission.json")" = "$source_id"
 ingestion_id=$(jq -er '.data.ingestionId' "$work/submission.json")
 job_id=$(jq -er '.data.jobId' "$work/submission.json")
-jq '.data' "$work/submission.json"
+printf 'assetId=%s importSourceId=%s ingestionId=%s jobId=%s\n' \
+  "$asset_id" "$source_id" "$ingestion_id" "$job_id"
 
-# Poll logs only, not the one-shot upload. Allow one minute for the handoff.
-completed=
+# Poll the ingestion, not the one-shot upload. Allow one minute for processing.
+status=pending
 for attempt in {1..30}; do
-  completed=$("${compose[@]}" logs --no-color --no-log-prefix --since 10m worker |
-    jq -Rc --arg job "$job_id" --arg ingestion "$ingestion_id" \
-      --arg source "$source_id" --argjson bytes "$bytes" \
-      'fromjson? | select(.msg == "ingestion shell completed" and
-       .jobId == $job and .ingestionId == $ingestion and
-       .importSourceId == $source and .bytesRead == $bytes) |
-       {msg, jobId, ingestionId, importSourceId, bytesRead}')
-  if [ -n "$completed" ]; then break; fi
+  curl --fail-with-body --silent --show-error -b "$work/cookies" \
+    -o "$work/ingestion.json" "$api/api/ingestions/$ingestion_id"
+  status=$(jq -er '.data.status' "$work/ingestion.json")
+  if [ "$status" != pending ]; then break; fi
   sleep 2
 done
-test -n "$completed"
-printf '%s\n' "$completed"
+jq '.data | {id, source, status, failureCode, processedAt, importSource, counts}' \
+  "$work/ingestion.json"
+test "$status" = completed
+jq -e --arg source "$source_id" --argjson bytes "$bytes" '.data |
+  .importSource.id == $source and .importSource.sizeBytes == $bytes and
+  .processedAt != null and .failureCode == null and
+  .counts.candidates == 3 and .counts.skipped == 0 and .counts.observations == 3 and
+  .counts.unresolvedAssets == 0 and .counts.unresolvedFindings == 0 and
+  .counts.createdFindings >= 1 and .counts.updatedFindings == 0' \
+  "$work/ingestion.json" >/dev/null
 
-# Inspect only this submission; no UPDATE, reset, deletion, or bucket/key output.
-"${compose[@]}" exec -T postgres psql -X \
-  -U exposurenexus -d exposurenexus -v ON_ERROR_STOP=1 \
-  -v source_id="$source_id" -v ingestion_id="$ingestion_id" -v job_id="$job_id" <<'SQL'
-BEGIN READ ONLY;
-SELECT s.id AS "importSourceId", s.state, s."sizeBytes", s."retentionPolicy",
-       s."uploadStartedAt", s."availableAt", s."failedAt", s."deletedAt",
-       s."cleanupRequired", i.id AS "ingestionId", i.source,
-       s."createdBy" = i."createdBy" AS "sameCreator",
-       j.id AS "jobId", j."publicationState", j."executionState",
-       j."executionStartedAt", j."executionFinishedAt", j."executionError",
-       (SELECT count(*) FROM observation o WHERE o."ingestionId" = i.id) AS observations
-FROM import_source s
-JOIN ingestion i ON i.id = s."ingestionId"
-JOIN job j ON j.id = :'job_id'::uuid AND j.event->'data'->>'ingestionId' = i.id::text
-WHERE s.id = :'source_id'::uuid AND i.id = :'ingestion_id'::uuid;
-ROLLBACK;
-SQL
+# The list serves the same ingestion.
+curl --fail-with-body --silent --show-error -b "$work/cookies" \
+  -o "$work/ingestions.json" "$api/api/ingestions"
+jq -e --arg id "$ingestion_id" \
+  'any(.data.items[]; .id == $id and .status == "completed")' \
+  "$work/ingestions.json" >/dev/null
+printf 'Ingestion smoke check passed\n'
 )
 ```
 
-Verify exactly one SQL row: source `available`, the expected `sizeBytes`, unchanged
-configured retention (`temporary` by default), nonnull upload/availability timestamps,
-null failure/deletion timestamps, `cleanupRequired = false`, the registered scanner, and
-`sameCreator = true`. Publication should become `published`; execution must still
-be `pending`, with null execution timestamps/error and zero observations. Relay
-publication bookkeeping can lag the worker log briefly; rerun only the read-only
-query with the recorded IDs if needed. Do not rerun PUT or mark the job succeeded.
-The completion log proves the entire input reached the worker through storage and
-the broker; database execution state is deliberately not a completion signal.
-Repeated matching logs are safe at-least-once delivery, not additional observations.
+The script fails unless the ingestion completes within a minute with all three
+detections imported as observations on new findings of the seeded asset: three
+candidates and three observations, nothing skipped or unresolved, no existing
+finding updated, and the uploaded source's byte count. The import's page in the UI
+(`/imports/<ingestionId>`) shows the same counts. The worker's `ingestion completed`
+log line carries the same `ingestionId` and `jobId`. Job execution state stays
+`pending` by design; the ingestion status is the completion signal.
 
-The shell completion log precedes the consumer's ACK; it alone does not prove broker
+The completion precedes the consumer's ACK; it alone does not prove broker
 acknowledgement. On an otherwise idle, isolated smoke stack, also check settlement:
 
 ```bash
@@ -373,24 +376,20 @@ docker compose --env-file .env -f deployment/docker/docker-compose.yaml \
 ```
 
 Wait for `EXPOSURENEXUS_JOBS_INGEST` to have zero ready and unacknowledged messages
-with one consumer. Record these counts with the completion log and SQL result.
+with one consumer. Record these counts with the ingestion result.
 Do not expect an idle queue on a shared stack or purge messages to make this pass.
 
-For empty input, repeat the check with `INPUT=/dev/null`; use `INPUT=/path/to/scan.jsonl`
-to read a real scan instead of the default malformed content. Each run must register
-a fresh ID. All should reach
-shell completion with the exact byte count, not parsing success or imported results.
-All resulting input remains retained, even under `temporary`; this check performs
-no automatic source cleanup. Standalone
-[candidate normalization](../apps/worker/README.md#observation-candidate-normalization)
-is not invoked by this live check.
+Each run registers a fresh source and seeds a fresh asset; the asset, its findings,
+and the retained input stay afterwards, even under `temporary`, since there is no
+automatic source cleanup. Archive the smoke assets in the UI when
+they are no longer needed.
 
-Record the tested image/revision, returned IDs, expected/logged byte count, and
-read-only SQL result. If Docker, a dependency, current images, or an authorized
-account is unavailable, explicitly record **not run** and the missing prerequisite;
-unit tests or API health alone do not verify this live handoff. A missing completion
-log is a failure to investigate in worker/relay logs and publication state, not a
-reason to reset job/source rows or purge broker data.
+Record the tested image/revision, returned IDs, and the ingestion JSON. If Docker,
+a dependency, current images, or an authorized account is unavailable, explicitly
+record **not run** and the missing prerequisite; unit tests or API health alone do
+not verify this live import. An ingestion still `pending` after a minute is a failure
+to investigate in worker/relay logs and publication state, not a reason to reset
+job/source rows or purge broker data. A `failed` ingestion shows its `failureCode`.
 
 ## Image Roles
 

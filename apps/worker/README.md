@@ -20,7 +20,9 @@ Each unresolved candidate is logged at `warn` with its `sourceRecord`, the match
 stage, reason, and explanation, and is not imported. One `ingestion completed` line at
 `info` counts candidates, new findings, attached observations, reopened findings, and
 unresolved candidates by stage and reason. Raw evidence and source metadata are never
-logged. The UI import page remains disabled.
+logged. The completed ingestion stores the same counts, which the API serves through
+[`GET /api/ingestions/:id`](../../docs/import-sources.md#read-ingestions) and the UI
+shows on the import's page.
 
 ## Configuration
 
@@ -49,7 +51,8 @@ independent. Only a parse failure is deterministic. Every other failure rejects 
 handler for the existing broker retry/dead-letter policy: storage and database errors,
 including mid-stream read failures, matcher errors, and a plan gone stale because an
 asset or finding changed after matching. A redelivery matches again on fresh data.
-There are no execution claims, application retries, or status endpoints. Recording
+There are no execution claims or application retries, and the worker has no status
+endpoint of its own. Recording
 locks the ingestion, so a duplicate delivery or a racing replica finds it no longer
 `pending` and writes nothing. Importing the same file twice creates two ingestions with
 duplicate observations. No source metadata, links, retention, or bytes change, and even

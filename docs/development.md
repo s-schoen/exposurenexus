@@ -192,7 +192,8 @@ from an in-browser [MSW](https://mswjs.io) mock backed by seed data (`apps/ui/sr
 unknown username signs in as the seeded admin. Add `?mockScenario=empty` or `?mockScenario=loggedOut` to the URL to
 start from another seed. Mock data lives in memory, so a reload starts over.
 
-The UI import page remains disabled. Authenticated API callers can
+To import a scan in the UI, use **Import scan** on the findings page, then follow the import on the **Imports** page.
+Register the scanned assets first: imports never create assets. Authenticated API callers can
 [register immutable scan-upload metadata](import-sources.md#register-a-scan-upload),
 then [upload raw bytes once](import-sources.md#upload-and-submit) as that creator
 with current `import:write` permission and CSRF protection. Registration alone
@@ -214,8 +215,8 @@ deletes input, even under `temporary` retention. Execution deliberately stays
 inputs and abandoned registrations accumulate until cleanup exists or is explicitly
 performed.
 
-Use the [existing-stack smoke check](deployment.md#ingestion-shell-smoke-check) to
-verify the real handoff. A running worker has no HTTP health endpoint and does not
+Use the [existing-stack smoke check](deployment.md#ingestion-smoke-check) to
+verify an import end to end. A running worker has no HTTP health endpoint and does not
 prove successful storage access. Execution-state orchestration and cleanup remain
 deferred.
 
@@ -237,7 +238,7 @@ This preserves data; do not use `down -v` or delete volumes. See
 .
 ├── apps/
 │   ├── api/      # Hono HTTP adapters and executable composition
-│   ├── worker/   # Jobs consumer and read-only ingestion shell adapter
+│   ├── worker/   # Jobs consumer and ingestion pipeline
 │   └── ui/       # React + Vite frontend
 └── packages/
     ├── backend/  # Business capabilities, persistence, migrations

@@ -418,7 +418,8 @@ An **import** ingests external observations into ExposureNexus. Scan-upload
 registration and one-shot byte upload support durable ingestion submission. The
 worker then normalizes the stored input, matches its candidates to assets and
 findings, and persists the resulting observations, attached to existing findings or
-to new ones. The UI import workflow remains disabled.
+to new ones. In the UI, a user uploads a scan from the findings page and follows
+it on the imports page, which lists each ingestion with its status and counts.
 
 Imports resolve source records against user-managed assets and findings. They do
 not create assets or vulnerability catalog entries. A candidate that cannot be

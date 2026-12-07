@@ -60,12 +60,14 @@ factory call. `ImportSourcesConfiguration` has only optional `maxSizeBytes` and
 `retentionPolicy`; it has no SDK settings. There is no compatibility constructor
 or `ImportSources.close()`. The capability needs no authentication configuration;
 the API composes it for registration and one-shot byte upload, and the worker for
-read-only processing. The `/ingestions` factory
+reading stored input. The `/ingestions` factory
 `createIngestions(runtime, importSources)` provides
 `submit(UploadImportSourceCommand)`, orchestrating upload and atomic submission
 without exposing persistence or a transaction callback. Its `process(ingestionId)`
-resolves the linked source and fully streams its bytes to discard, returning
-`{ importSourceId, bytesRead }` without parsing or database writes. See [Import Sources](import-sources.md)
+loads the ingestion and reads its linked source's bytes; `record` writes the
+worker's ingestion plan and completes the ingestion with its counts in one
+transaction, and `fail` records a failure code. `list` and `get` read ingestion
+history for the API. See [Import Sources](import-sources.md)
 for separate real-storage construction and caller-owned shutdown.
 
 Callers use these interfaces:
@@ -259,7 +261,8 @@ startup failure and during shutdown. The runtime does not manage resource
 lifecycle.
 
 The import HTTP flow registers metadata, then accepts a one-shot upload and
-atomically submits ingestion work. The UI import page remains disabled.
+atomically submits ingestion work. The UI's **Import scan** dialog uses the same two
+requests, and its imports pages read the ingestion endpoints.
 The worker uses an undecorated backend runtime as a trusted system caller and checks
 required migrations without applying them. Its complete real handler set activates
 consumption automatically and calls `Ingestions.process`, not direct queries.
