@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { createTestDatabase } from "../../database/test/database.js";
 import { ApplicationError, createBackendRuntime } from "../../index.js";
+import { deferred } from "../../test/deferred.js";
 import { createImportSources } from "./index.js";
 
 import type { ObjectStorage } from "../../object-storage/index.js";
@@ -30,14 +31,6 @@ function command(importSourceId: string): UploadImportSourceCommand {
     body: Readable.from([Buffer.from("abc")]),
     signal: new AbortController().signal,
   };
-}
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((complete) => {
-    resolve = complete;
-  });
-  return { promise, resolve };
 }
 
 describe("registered import-source uploads", () => {

@@ -11,7 +11,12 @@ export default defineConfig({
       reporter: ["text", "html", "lcov"],
       reportsDirectory: "./coverage",
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/database/test/**", "src/database/migrations/**"],
+      exclude: [
+        "src/**/*.test.ts",
+        "src/test/**",
+        "src/database/test/**",
+        "src/database/migrations/**",
+      ],
     },
   },
 });

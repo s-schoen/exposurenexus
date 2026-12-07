@@ -11,6 +11,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
 import { ApplicationError } from "../index.js";
+import { deferred } from "../test/deferred.js";
 import {
   createObjectStorage,
   type ObjectStorage,
@@ -22,14 +23,6 @@ const configuration = {
   region: "us-east-1",
   credentials: { accessKeyId: "test", secretAccessKey: "secret-not-for-results" },
 };
-
-function deferred() {
-  let resolve!: () => void;
-  const promise = new Promise<void>((complete) => {
-    resolve = complete;
-  });
-  return { promise, resolve };
-}
 
 describe("object storage", () => {
   const objects = new Map<string, Buffer>();

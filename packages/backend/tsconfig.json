@@ -14,5 +14,5 @@
     "types": ["node"]
   },
   "include": ["src"],
-  "exclude": ["src/**/*.test.ts", "src/database/test/**"]
+  "exclude": ["src/**/*.test.ts", "src/test/**", "src/database/test/**"]
 }

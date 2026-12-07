@@ -9,6 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { createTestDatabase } from "../../database/test/database.js";
 import { ApplicationError, createBackendRuntime } from "../../index.js";
+import { deferred } from "../../test/deferred.js";
 import { createImportSources } from "../import-sources/index.js";
 import { createIngestions } from "./index.js";
 
@@ -18,14 +19,6 @@ import type { ImportSource, ImportSources } from "../import-sources/index.js";
 const actorId = "72fb3d48-4f34-4ec4-b7cd-9f68f5f4d19f";
 const otherActorId = "00000000-0000-4000-8000-000000000001";
 const input = Buffer.from("not parsed by submission");
-
-function deferred<T = void>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((complete) => {
-    resolve = complete;
-  });
-  return { promise, resolve };
-}
 
 describe("ingestion submission", () => {
   const testDb = createTestDatabase();
