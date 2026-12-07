@@ -22,8 +22,6 @@ is not an endpoint reference.
 
 ## Main Components
 
-Authentication follows [ADR-0004](adr/0004-shared-backend-capabilities.md).
-
 - `@exposurenexus/backend/authentication` owns credential verification and
   session creation, validation, and revocation.
 - `@exposurenexus/backend/identity` owns users, roles, password updates, and

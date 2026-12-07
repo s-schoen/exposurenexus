@@ -22,8 +22,6 @@ authorization model. It is not an endpoint reference.
 
 ## Main Components
 
-Asset custom fields follow [ADR-0004](adr/0004-shared-backend-capabilities.md).
-
 - Contracts define client-safe field, value, asset projection, and request shapes.
 - Backend owns custom field migrations, table types, private persistence,
   effective-value projections, business validation, and transaction boundaries.

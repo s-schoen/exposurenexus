@@ -508,8 +508,8 @@ never deletes input, even under `temporary` retention. Retained inputs and aband
 registrations accumulate until cleanup is implemented or explicitly performed;
 duplicate deliveries can safely read the input again.
 
-See [S3-Backed Import Sources](docs/adr/0006-s3-backed-import-sources.md) for the
-registration, one-shot upload, and durable submission contract.
+See [Import Sources](docs/import-sources.md) for the registration, one-shot upload,
+and durable submission contract.
 
 ### Vulnerability Source Mapping
 

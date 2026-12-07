@@ -6,7 +6,6 @@ consumer.
 
 ## Database And Runtime Ownership
 
-As established by [ADR-0004](adr/0004-shared-backend-capabilities.md),
 `@exposurenexus/backend/database` owns application migrations and the aggregate
 database type. Backend's narrow jobs dependency includes the event contract,
 `JobService`, and transaction-bound PostgreSQL persistence for atomic outbox
@@ -35,7 +34,9 @@ nonzero after cleanup. `STARTUP_TIMEOUT_MS` defaults to `30000`.
 Run **exactly one active API instance**. Upgrades must stop the old API before
 starting its replacement, without even temporary replica overlap. There is no
 relay role, worker-hosted relay, singleton lock, or leader election. Workers may
-scale independently. See [ADR-0005](adr/0005-worker-runtime-and-deployment-topology.md).
+scale independently. The API embeds the only outbox relay, and the relay has no
+claims or leases, so a second API instance would run a competing relay. Running
+more than one API needs relay coordination first.
 
 `SIGINT` and `SIGTERM` stop new HTTP and relay work and drain both before closing
 the producer, API-owned object storage, and database. Upload work is tracked

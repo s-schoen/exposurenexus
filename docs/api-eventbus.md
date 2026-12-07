@@ -43,8 +43,7 @@ capability decorators, route context helpers, and event handlers.
 
 The application container creates one `EventBus<DomainEvent>` and injects it
 into API-local capability decorators. Backend capabilities never receive an
-event emitter or import API event definitions, as required by
-[ADR-0004](adr/0004-shared-backend-capabilities.md).
+event emitter or import API event definitions.
 
 Backend mutations return operation-specific, domain-neutral outcomes: safe
 previous/current snapshots, deleted objects, changed flags, and other facts
