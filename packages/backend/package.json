@@ -62,20 +62,20 @@
     "typecheck:test": "tsc -p tsconfig.test.json --noEmit"
   },
   "dependencies": {
-    "@aws-sdk/client-s3": "^3.1166.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
     "@exposurenexus/contracts": "workspace:*",
     "@exposurenexus/jobs": "workspace:*",
-    "kysely": "^0.29.8",
+    "kysely": "^0.29.10",
     "pg": "^8.23.1",
     "pino": "10.4.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.16",
-    "@types/node": "^24.19.2",
+    "@electric-sql/pglite": "^0.6.4",
+    "@types/node": "^24.19.5",
     "@types/pg": "^8.23.1",
     "@vitest/coverage-v8": "^4.1.12",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vitest": "^4.1.12"
   },
   "engines": {
